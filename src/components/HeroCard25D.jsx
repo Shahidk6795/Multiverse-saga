@@ -62,7 +62,7 @@ export default function HeroCard25D({ hero, blueprintMode = false }) {
       ref={root}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => tilt(0, 0)}
-      className="perspective-stage relative mx-auto flex w-full max-w-[27rem] items-center justify-center py-6"
+      className="perspective-stage relative mx-auto flex w-full max-w-108 items-center justify-center py-6"
     >
       <div
         className="pointer-events-none absolute inset-0 rounded-full opacity-60 blur-3xl"
@@ -71,7 +71,7 @@ export default function HeroCard25D({ hero, blueprintMode = false }) {
       <div data-ring="outer" className="pointer-events-none absolute aspect-square w-[96%] rounded-full border border-dashed" style={{ borderColor: `${hero.primary}99` }} />
       <div data-ring="inner" className="pointer-events-none absolute aspect-square w-[80%] rounded-full border-2" style={{ borderColor: `${hero.secondary}33`, borderTopColor: hero.secondary }} />
 
-      <div ref={card} className="preserve-3d relative aspect-[3/4] w-[min(68%,34svh)] min-w-44">
+      <div ref={card} className="preserve-3d relative aspect-3/4 w-[min(68%,34svh)] min-w-44">
         <div
           data-face
           className="absolute inset-0 overflow-hidden rounded-3xl border bg-[#0b0b12] shadow-2xl"
@@ -107,7 +107,7 @@ export default function HeroCard25D({ hero, blueprintMode = false }) {
               <div className="h-0.5 w-full animate-pulse bg-cyan-300 shadow-[0_0_20px_#22d3ee]" style={{ marginTop: '55%' }} />
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/70 to-transparent p-4 pt-12">
+          <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black via-black/70 to-transparent p-4 pt-12">
             <p className="display-type truncate text-2xl leading-none">{hero.name}</p>
             <p className="truncate text-[10px] uppercase tracking-[0.25em] text-white/60">{blueprintMode ? 'Schematic scan' : hero.signature}</p>
           </div>

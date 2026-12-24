@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { UniverseLogo } from './UniverseLogos';
-import { ROSTER, isOriginalLine } from '../data/multiverseRoster';
+import { ROSTER } from '../data/multiverseRoster';
 
 gsap.registerPlugin(useGSAP);
 
@@ -154,7 +154,7 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
         </div>
       </header>
 
-      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-136 flex-col overflow-hidden" style={sizes}>
+      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-[34rem] flex-col overflow-hidden" style={sizes}>
         <Backdrop key={hero.slug} hero={hero} enabled={bgReelEnabled} />
 
         <div className="relative min-h-0 flex-1">
@@ -178,7 +178,6 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
           <div className="mx-auto flex h-24 max-w-xl items-center justify-center overflow-hidden">
             <p key={`${hero.slug}-${safeIndex}`} data-quote aria-live="polite" className={`font-medium leading-snug ${quote.length > 90 ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>“{quote}”</p>
           </div>
-          <p className="label h-4 text-mute">{isOriginalLine(quote) ? 'Written for this archive' : ''}</p>
           <div className="mt-1 flex items-center justify-between gap-4">
             <button type="button" onClick={() => setQuoteIndex((safeIndex + 1) % hero.dialogues.length)} className="label py-2">
               Next line [{pad(safeIndex + 1)}/{pad(hero.dialogues.length)}]
@@ -212,7 +211,6 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
                   <span className="label pt-1" style={{ color: index === safeIndex ? hero.accent : '#a1a1aa' }}>{pad(index + 1)}</span>
                   <span className="text-lg leading-snug text-mute hover:text-paper">
                     “{line}”
-                    {isOriginalLine(line) && <span className="label mt-2 block">Written for this archive</span>}
                   </span>
                 </button>
               </li>

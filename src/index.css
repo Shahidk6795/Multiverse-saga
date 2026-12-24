@@ -40,6 +40,16 @@ button {
   text-transform: uppercase;
 }
 
+@theme {
+  --color-recess: #151519;
+}
+
+@utility blueprint {
+  background-image: linear-gradient(#27272a66 1px, transparent 1px), linear-gradient(90deg, #27272a66 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: center;
+}
+
 @utility cut-fade {
   mask-image: linear-gradient(to bottom, black 64%, transparent 100%);
 }

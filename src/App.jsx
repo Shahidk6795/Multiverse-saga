@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import CharacterStage from './components/CharacterStage';
 import HomeHub from './components/HomeHub';
-import { fetchLiveActionImages, getHero } from './data/multiverseRoster';
+import { UNIVERSES, fetchLiveActionImages, getHero } from './data/multiverseRoster';
 
 const readRoute = () => {
   const match = window.location.hash.match(/^#\/character\/([a-z0-9-]+)$/);
@@ -10,6 +10,7 @@ const readRoute = () => {
 
 export default function App() {
   const [{ view, activeSlug }, setRoute] = useState(readRoute);
+  const [universeId, setUniverseId] = useState(() => getHero(readRoute().activeSlug)?.universe || UNIVERSES[0].id);
   const [images, setImages] = useState({});
 
   useEffect(() => {
@@ -30,6 +31,7 @@ export default function App() {
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
     const hero = activeSlug && getHero(activeSlug);
+    if (hero) setUniverseId(hero.universe);
     document.title = hero ? `${hero.name} — MV // 26` : 'MV // 26 — Multiverse Saga';
   }, [view, activeSlug]);
 
@@ -46,7 +48,7 @@ export default function App() {
       {view === 'character' ? (
         <CharacterStage hero={getHero(activeSlug)} liveImage={images[activeSlug]} onHome={goHome} onSelect={select} />
       ) : (
-        <HomeHub images={images} onSelect={select} />
+        <HomeHub images={images} universeId={universeId} onUniverse={setUniverseId} onSelect={select} />
       )}
     </main>
   );

@@ -1,19 +1,9 @@
 export const UNIVERSES = [
-  { id: 'marvel', name: 'Marvel', tagline: 'Gods, soldiers and one very talkative mercenary.', accent: '#e5383b', featuredSlugs: ['deadpool', 'iron-man', 'spider-man', 'wolverine'] },
-  { id: 'dc', name: 'DC', tagline: 'Myths in the daylight, and what waits in the dark.', accent: '#2f7bff', featuredSlugs: ['batman', 'superman', 'joker', 'wonder-woman'] },
-  { id: 'boys', name: 'The Boys', tagline: 'Fame, Compound V and the people cleaning up after both.', accent: '#d62839', featuredSlugs: ['homelander', 'billy-butcher', 'soldier-boy', 'starlight'] },
-  { id: 'invincible', name: 'Invincible', tagline: 'Growing up hurts more when you can fly.', accent: '#f5c518', featuredSlugs: ['omni-man', 'invincible', 'atom-eve', 'rex-splode'] },
+  { id: 'marvel', sector: '01', name: 'Marvel', tagline: 'Gods, soldiers and one very talkative mercenary.', accent: '#e5383b', featuredSlugs: ['deadpool', 'iron-man', 'spider-man', 'wolverine'] },
+  { id: 'dc', sector: '02', name: 'DC', tagline: 'Myths in the daylight, and what waits in the dark.', accent: '#2f7bff', featuredSlugs: ['batman', 'superman', 'joker', 'wonder-woman'] },
+  { id: 'boys', sector: '03', name: 'The Boys', tagline: 'Fame, Compound V and the people cleaning up after both.', accent: '#d62839', featuredSlugs: ['homelander', 'billy-butcher', 'soldier-boy', 'starlight'] },
+  { id: 'invincible', sector: '04', name: 'Invincible', tagline: 'Growing up hurts more when you can fly.', accent: '#f5c518', featuredSlugs: ['omni-man', 'invincible', 'atom-eve', 'rex-splode'] },
 ];
-
-// Lines written for this archive rather than quoted from a film or show.
-const ORIGINAL_LINES = new Set([
-  "I'm your hero. I love this country and this country loves me. You do love me, don't you? Smile when you answer. I can hear your heart.",
-  "I can rebuild almost anything. People are harder.",
-  "Saving the day isn't the same as fixing it.",
-  "I want to do some good that stays done.",
-]);
-
-export const isOriginalLine = (line) => ORIGINAL_LINES.has(line);
 
 const hero = (slug, name, alias, universe, leftWord, rightWord, accent, role, affiliation, tmdbMovieId, dialogues, whoTheyAre) => ({
   slug, name, alias, universe, universeLabel: UNIVERSES.find((item) => item.id === universe).name,

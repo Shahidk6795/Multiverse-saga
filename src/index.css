@@ -1,34 +1,45 @@
 @import "tailwindcss";
 
+@theme {
+  --font-display: "Anton", "Arial Narrow", Impact, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-ink: #111113;
+  --color-panel: #0d0d0f;
+  --color-paper: #f4f4f5;
+  --color-rule: #27272a;
+  --color-ghost: #18181c;
+  --color-mute: #a1a1aa;
+}
+
 :root {
   color-scheme: dark;
-  background-color: #060609;
 }
 
 body {
   margin: 0;
-  background-color: #060609;
-  color: #f4f4f8;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
   overflow-x: hidden;
 }
 
-@utility perspective-stage {
-  perspective: 1200px;
+button {
+  cursor: pointer;
 }
 
-@utility preserve-3d {
-  transform-style: preserve-3d;
+:focus-visible {
+  outline: 1px solid var(--color-paper);
+  outline-offset: 3px;
 }
 
-@utility no-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
+@utility label {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
 }
 
-@utility display-type {
-  font-family: "Bebas Neue", Anton, Impact, "Arial Narrow", sans-serif;
-  letter-spacing: 0.01em;
+@utility cut-fade {
+  mask-image: linear-gradient(to bottom, black 64%, transparent 100%);
 }

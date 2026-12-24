@@ -55,11 +55,11 @@ export default function HomeHub({ images, onSelect }) {
           <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4">
             {universe.featuredSlugs.map(getHero).map((hero) => (
               <button key={hero.slug} type="button" onClick={() => open(hero.slug)} className="group text-left">
-                <span className="relative block aspect-[3/4] overflow-hidden">
+                <span className="relative block aspect-3/4 overflow-hidden">
                   <span className="block h-full transition-transform duration-700 group-hover:scale-105">
                     <Portrait hero={hero} liveImage={images[hero.slug]} />
                   </span>
-                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-ink to-transparent" />
+                  <span className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-linear-to-t from-ink to-transparent" />
                 </span>
                 <span className="label mt-3 block" style={{ color: hero.accent }}>{hero.index}</span>
                 <span className="mt-1 block font-display text-2xl uppercase md:text-3xl">{hero.name}</span>

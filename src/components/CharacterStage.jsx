@@ -154,7 +154,7 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
         </div>
       </header>
 
-      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-[34rem] flex-col overflow-hidden" style={sizes}>
+      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-136 flex-col overflow-hidden" style={sizes}>
         <Backdrop key={hero.slug} hero={hero} enabled={bgReelEnabled} />
 
         <div className="relative min-h-0 flex-1">

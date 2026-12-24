@@ -6,11 +6,11 @@ import { ROSTER } from '../data/multiverseRoster';
 
 gsap.registerPlugin(useGSAP);
 
-function Monogram({ hero }) {
+function Monogram({ hero, accent }) {
   return (
     <svg viewBox="0 0 400 520" role="img" aria-label={hero.name} preserveAspectRatio="xMidYMax meet" className="h-full w-full">
-      <path fill="#202025" d="M200 40c52 0 84 40 84 98 0 40-14 74-36 93v34c60 14 112 40 128 92 10 34 14 90 16 163H8c2-73 6-129 16-163 16-52 68-78 128-92v-34c-22-19-36-53-36-93 0-58 32-98 84-98z" />
-      <text x="200" y="362" textAnchor="middle" className="font-display" fontSize="120" fill={hero.accent}>
+      <path fill="#1c1c22" d="M200 40c52 0 84 40 84 98 0 40-14 74-36 93v34c60 14 112 40 128 92 10 34 14 90 16 163H8c2-73 6-129 16-163 16-52 68-78 128-92v-34c-22-19-36-53-36-93 0-58 32-98 84-98z" />
+      <text x="200" y="328" textAnchor="middle" className="font-display" fontSize="120" fill={accent}>
         {hero.leftWord[0]}{hero.rightWord[0]}
       </text>
     </svg>
@@ -19,23 +19,25 @@ function Monogram({ hero }) {
 
 const EDGE_MASK = 'radial-gradient(ellipse 52% 60% at 50% 42%, black 55%, transparent 100%)';
 
-// Callers key this by slug, so the fallback chain restarts for each character.
-export function Portrait({ hero, liveImage }) {
+// Callers key this by slug and variant, so the fallback chain restarts for each look.
+function Portrait({ hero, variant, liveImage }) {
   const [failed, setFailed] = useState([]);
   const [loaded, setLoaded] = useState(null);
-  const cutouts = [`/heroes/${hero.slug}.webp`, `/heroes/${hero.slug}.png`];
-  const src = [...cutouts, liveImage].find((url) => url && !failed.includes(url));
+  const cutouts = [`${hero.slug}-${variant.id}.webp`, `${hero.slug}-${variant.id}.png`, `${hero.slug}.webp`, `${hero.slug}.png`].map((file) => `/heroes/${file}`);
+  // The live photo shows one specific portrayal, so other actors never borrow it.
+  const still = variant.id === hero.liveVariant ? liveImage : null;
+  const src = [...cutouts, still].find((url) => url && !failed.includes(url));
   const isStill = src && !cutouts.includes(src);
 
   return (
     <div className="relative h-full w-full">
-      {(!src || loaded !== src) && <div className="absolute inset-0"><Monogram hero={hero} /></div>}
+      {(!src || loaded !== src) && <div className="absolute inset-0"><Monogram hero={hero} accent={variant.accent} /></div>}
       {src && (
         <div className="absolute inset-0" style={isStill ? { maskImage: EDGE_MASK } : undefined}>
           <img
             key={src}
             src={src}
-            alt={hero.name}
+            alt={`${hero.name}, ${variant.actor}`}
             ref={(node) => { if (node?.complete && node.naturalWidth) setLoaded(src); }}
             onLoad={() => setLoaded(src)}
             onError={() => setFailed((list) => (list.includes(src) ? list : [...list, src]))}
@@ -47,35 +49,38 @@ export function Portrait({ hero, liveImage }) {
   );
 }
 
-function Backdrop({ hero, enabled }) {
-  const [state, setState] = useState('loading');
-  const showVideo = enabled && state !== 'error';
+function Backdrop({ hero, variant, enabled }) {
+  const sources = [`/videos/${hero.slug}-${variant.id}.mp4`, hero.bgVideo];
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
+  const src = sources[attempt];
+  const playing = enabled && src && ready;
 
   return (
     <div aria-hidden="true" className="absolute inset-0 z-0 overflow-hidden">
-      <div
-        className={`absolute inset-0 transition-opacity duration-1000 ${showVideo && state === 'ready' ? 'opacity-0' : 'opacity-100'}`}
-        style={{ background: `radial-gradient(ellipse at 50% 45%, ${hero.accent}38 0%, transparent 62%)` }}
-      />
-      {showVideo && (
+      <div className={`absolute inset-0 transition-opacity duration-1000 ${playing ? 'opacity-0' : 'opacity-100'}`} style={{ background: `radial-gradient(ellipse at 50% 45%, ${variant.accent}38 0%, transparent 62%)` }} />
+      {enabled && src && (
         <video
-          src={hero.bgVideo}
+          key={src}
+          src={src}
           autoPlay
           muted
           loop
           playsInline
-          onCanPlay={() => setState('ready')}
-          onError={() => setState('error')}
-          className={`h-full w-full object-cover contrast-125 saturate-75 transition-opacity duration-1000 ${state === 'ready' ? 'opacity-30' : 'opacity-0'}`}
+          onCanPlay={() => setReady(true)}
+          onError={() => { setReady(false); setAttempt((value) => value + 1); }}
+          className={`h-full w-full object-cover contrast-125 saturate-75 transition-opacity duration-1000 ${ready ? 'opacity-30' : 'opacity-0'}`}
         />
       )}
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 25%, #111113 92%)' }} />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, #111113 10%, transparent 65%)' }} />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 25%, #0b0b0e 92%)' }} />
+      <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, #0b0b0e 10%, transparent 65%)' }} />
     </div>
   );
 }
 
-export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
+export default function CharacterStage({ hero, variantId, liveImage, onHome, onSelect, onVariant }) {
+  const variant = hero.variants.find((item) => item.id === variantId) || hero.variants[0];
+  const lines = variant.dialogues;
   const root = useRef(null);
   const stage = useRef(null);
   const [quoteIndex, setQuoteIndex] = useState(0);
@@ -87,7 +92,7 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
   const longest = Math.max(hero.leftWord.length, hero.rightWord.length);
   const sizes = { '--wide': `min(15vw, ${94 / longest}vw)`, '--narrow': `min(30vw, ${170 / longest}vw)` };
 
-  useEffect(() => setQuoteIndex(0), [hero.slug]);
+  useEffect(() => setQuoteIndex(0), [hero.slug, variant.id]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -120,15 +125,18 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
   useGSAP(() => {
     gsap.fromTo('[data-word]', { yPercent: 115 }, { yPercent: 0, duration: 0.85, ease: 'power4.out', stagger: 0.08 });
     gsap.fromTo('[data-watermark]', { xPercent: 14, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1.1, ease: 'expo.out' });
-    gsap.fromTo('[data-portrait]', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power3.out' });
-  }, { scope: root, dependencies: [hero.slug] });
+      }, { scope: root, dependencies: [hero.slug] });
+
+  useGSAP(() => {
+    gsap.fromTo('[data-variant]', { x: 28, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, stagger: 0.05, ease: 'power3.out' });
+  }, { scope: root, dependencies: [hero.slug, variant.id] });
 
   useGSAP(() => {
     gsap.fromTo('[data-quote]', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power4.out' });
-  }, { scope: root, dependencies: [hero.slug, quoteIndex] });
+  }, { scope: root, dependencies: [hero.slug, variant.id, quoteIndex] });
 
-  const safeIndex = quoteIndex < hero.dialogues.length ? quoteIndex : 0;
-  const quote = hero.dialogues[safeIndex];
+  const safeIndex = quoteIndex < lines.length ? quoteIndex : 0;
+  const quote = lines[safeIndex];
   const pad = (value) => String(value).padStart(2, '0');
 
   const chooseQuote = (index) => {
@@ -141,7 +149,7 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
   return (
     <div ref={root} className="bg-ink">
       <header className="sticky top-0 z-40 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-rule bg-ink px-4 md:px-10">
-        <button type="button" onClick={onHome} className="label justify-self-start py-2">← <span className="hidden md:inline">All universes</span><span className="md:hidden">All</span></button>
+        <button type="button" onClick={onHome} className="label justify-self-start py-2">← <span className="hidden md:inline">Back to vault</span><span className="md:hidden">Vault</span></button>
         <div className="flex items-center gap-3">
           <UniverseLogo universe={hero.universe} className="h-5 md:h-6" />
           <span className="label hidden text-mute lg:inline">{hero.universeLabel}</span>
@@ -154,8 +162,27 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
         </div>
       </header>
 
-      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-[34rem] flex-col overflow-hidden" style={sizes}>
-        <Backdrop key={hero.slug} hero={hero} enabled={bgReelEnabled} />
+      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-[40rem] flex-col overflow-hidden" style={sizes}>
+        <Backdrop key={`${hero.slug}-${variant.id}`} hero={hero} variant={variant} enabled={bgReelEnabled} />
+
+        <div className="relative z-30 border-b border-rule bg-ink/85">
+          <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3 md:px-10">
+            <p data-variant className="font-display text-2xl uppercase">{variant.actor}</p>
+            <p data-variant className="label text-mute">{variant.era}</p>
+            <p data-variant className="label" style={{ color: variant.accent }}>{variant.suit}</p>
+          </div>
+          {hero.variants.length > 1 && (
+            <div role="group" aria-label="Actor and suit variants" className="grid grid-cols-2 gap-px border-t border-rule bg-rule md:flex">
+              {hero.variants.map((item) => (
+                <button key={item.id} type="button" aria-pressed={item.id === variant.id} onClick={() => onVariant(item.id)}
+                  className={`label flex-1 border-b-2 px-2 py-3 ${item.id === variant.id ? 'bg-panel text-paper' : 'bg-ink text-mute hover:text-paper'}`}
+                  style={{ borderColor: item.id === variant.id ? item.accent : 'transparent' }}>
+                  {new Set(hero.variants.map((entry) => entry.actor)).size > 1 ? item.actor : item.suit.split(' — ')[0]}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="relative min-h-0 flex-1">
           <div data-watermark aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex select-none items-center justify-center font-display text-[46vw] leading-none text-ghost md:text-[26vw]">
@@ -163,12 +190,12 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
           </div>
           <h1 aria-label={hero.name} data-words className="pointer-events-none absolute inset-x-0 top-[3%] z-10 flex h-[94%] flex-col justify-between px-3 md:top-[18%] md:h-auto md:flex-row md:items-center md:px-6">
             <span className="block overflow-hidden pt-[0.08em]"><span key={`l-${hero.slug}`} data-word className={word}>{hero.leftWord}</span></span>
-            <span className="block self-end overflow-hidden pt-[0.08em] md:self-auto"><span key={`r-${hero.slug}`} data-word className={word} style={{ color: hero.accent }}>{hero.rightWord}</span></span>
+            <span className="block self-end overflow-hidden pt-[0.08em] md:self-auto"><span key={`r-${hero.slug}`} data-word className={word} style={{ color: variant.accent }}>{hero.rightWord}</span></span>
           </h1>
           <div className="pointer-events-none absolute inset-0 z-20 flex justify-center">
-            <div data-cutout className="h-full w-[min(92vw,68svh)] md:w-[min(44vw,62svh)]">
-              <div data-portrait className="cut-fade h-full w-full">
-                <Portrait key={hero.slug} hero={hero} liveImage={liveImage} />
+            <div data-cutout className="h-[78%] self-end md:h-full w-[min(92vw,68svh)] md:w-[min(44vw,62svh)]">
+              <div data-variant className="cut-fade h-full w-full">
+                <Portrait key={`${hero.slug}-${variant.id}`} hero={hero} variant={variant} liveImage={liveImage} />
               </div>
             </div>
           </div>
@@ -176,11 +203,11 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
 
         <div className="relative z-30 border-t border-rule px-5 py-3 text-center">
           <div className="mx-auto flex h-24 max-w-xl items-center justify-center overflow-hidden">
-            <p key={`${hero.slug}-${safeIndex}`} data-quote aria-live="polite" className={`font-medium leading-snug ${quote.length > 90 ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>“{quote}”</p>
+            <p key={`${hero.slug}-${variant.id}-${safeIndex}`} data-quote aria-live="polite" className={`font-medium leading-snug ${quote.length > 90 ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>“{quote}”</p>
           </div>
           <div className="mt-1 flex items-center justify-between gap-4">
-            <button type="button" onClick={() => setQuoteIndex((safeIndex + 1) % hero.dialogues.length)} className="label py-2">
-              Next line [{pad(safeIndex + 1)}/{pad(hero.dialogues.length)}]
+            <button type="button" onClick={() => setQuoteIndex((safeIndex + 1) % lines.length)} className="label py-2">
+              Next line [{pad(safeIndex + 1)}/{pad(lines.length)}]
             </button>
             <a href="#dossier" onClick={(event) => { event.preventDefault(); document.getElementById('dossier').scrollIntoView({ behavior: 'smooth' }); }} className="label py-2 text-mute">
               Scroll for dossier ↓
@@ -191,10 +218,10 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
 
       <section id="dossier" className="grid scroll-mt-14 border-t border-rule md:grid-cols-2">
         <div className="border-rule px-5 py-14 md:border-r md:px-10">
-          <h2 className="label" style={{ color: hero.accent }}>Who they are</h2>
-          <p className="mt-6 text-xl leading-relaxed sm:text-2xl">{hero.whoTheyAre}</p>
+          <h2 className="label" style={{ color: variant.accent }}>Who they are</h2>
+          <p className="mt-6 text-xl leading-relaxed sm:text-2xl">{variant.whoTheyAre}</p>
           <dl className="mt-10">
-            {[['Alias', hero.alias], ['Universe', hero.universeLabel], ['Role', hero.role], ['Affiliation', hero.affiliation]].map(([term, value]) => (
+            {[['Portrayed by', variant.actor], ['Suit / Edition', variant.suit], ['Era', variant.era], ['Universe', hero.universeLabel], ['Affiliation', hero.affiliation]].map(([term, value]) => (
               <div key={term} className="grid grid-cols-[8rem_1fr] gap-4 border-t border-rule py-3">
                 <dt className="label text-mute">{term}</dt>
                 <dd className="text-sm">{value}</dd>
@@ -203,12 +230,12 @@ export default function CharacterStage({ hero, liveImage, onHome, onSelect }) {
           </dl>
         </div>
         <div className="border-t border-rule px-5 py-14 md:border-t-0 md:px-10">
-          <h2 className="label" style={{ color: hero.accent }}>Iconic dialogues</h2>
+          <h2 className="label" style={{ color: variant.accent }}>Iconic dialogues</h2>
           <ol className="mt-6">
-            {hero.dialogues.map((line, index) => (
+            {lines.map((line, index) => (
               <li key={line} className="border-t border-rule">
                 <button type="button" onClick={() => chooseQuote(index)} aria-current={index === safeIndex} className="flex w-full gap-5 py-5 text-left">
-                  <span className="label pt-1" style={{ color: index === safeIndex ? hero.accent : '#a1a1aa' }}>{pad(index + 1)}</span>
+                  <span className="label pt-1" style={{ color: index === safeIndex ? variant.accent : '#a1a1aa' }}>{pad(index + 1)}</span>
                   <span className="text-lg leading-snug text-mute hover:text-paper">
                     “{line}”
                   </span>

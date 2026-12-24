@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import CharacterStage from './components/CharacterStage';
 import HomeHub from './components/HomeHub';
-import { UNIVERSES, fetchLiveActionImages, getHero } from './data/multiverseRoster';
+import { fetchLiveActionImages, getHero } from './data/multiverseRoster';
 
 const readRoute = () => {
-  const match = window.location.hash.match(/^#\/character\/([a-z0-9-]+)$/);
-  return match && getHero(match[1]) ? { view: 'character', activeSlug: match[1] } : { view: 'home', activeSlug: null };
+  const match = window.location.hash.match(/^#\/character\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/);
+  const hero = match && getHero(match[1]);
+  if (!hero) return { view: 'home', slug: null, variantId: null };
+  const variant = hero.variants.find((item) => item.id === match[2]) || hero.variants[0];
+  return { view: 'character', slug: hero.slug, variantId: variant.id };
 };
 
 export default function App() {
-  const [{ view, activeSlug }, setRoute] = useState(readRoute);
-  const [universeId, setUniverseId] = useState(() => getHero(readRoute().activeSlug)?.universe || UNIVERSES[0].id);
+  const [{ view, slug, variantId }, setRoute] = useState(readRoute);
   const [images, setImages] = useState({});
 
   useEffect(() => {
@@ -30,25 +32,33 @@ export default function App() {
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-    const hero = activeSlug && getHero(activeSlug);
-    if (hero) setUniverseId(hero.universe);
-    document.title = hero ? `${hero.name} — MV // 26` : 'MV // 26 — Multiverse Saga';
-  }, [view, activeSlug]);
+  }, [view, slug]);
 
-  const select = useCallback((slug) => {
-    window.location.hash = `/character/${slug}`;
+  useEffect(() => {
+    const hero = slug && getHero(slug);
+    const actor = hero?.variants.find((item) => item.id === variantId)?.actor;
+    document.title = hero ? `${hero.name} (${actor}) — MV // 26` : 'MV // 26 — Multiverse Archive';
+  }, [slug, variantId]);
+
+  const select = useCallback((next) => {
+    window.location.hash = `/character/${next}`;
   }, []);
 
   const goHome = useCallback(() => {
     window.location.hash = '/';
   }, []);
 
+  // Replaces the history entry so Back leaves the character instead of replaying suit changes.
+  const chooseVariant = useCallback((next) => {
+    window.location.replace(`#/character/${slug}/${next}`);
+  }, [slug]);
+
   return (
     <main>
       {view === 'character' ? (
-        <CharacterStage hero={getHero(activeSlug)} liveImage={images[activeSlug]} onHome={goHome} onSelect={select} />
+        <CharacterStage hero={getHero(slug)} variantId={variantId} liveImage={images[slug]} onHome={goHome} onSelect={select} onVariant={chooseVariant} />
       ) : (
-        <HomeHub images={images} universeId={universeId} onUniverse={setUniverseId} onSelect={select} />
+        <HomeHub onSelect={select} />
       )}
     </main>
   );

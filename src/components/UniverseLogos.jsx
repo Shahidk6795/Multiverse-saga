@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 const WORD = { fontFamily: 'var(--font-display)', letterSpacing: '0.08em' };
 
 function Lockup({ title, width, accent, className, children }) {
@@ -49,7 +51,22 @@ export function InvincibleLogo({ className, accent = '#f5c518' }) {
 
 const LOGOS = { marvel: MarvelLogo, dc: DcLogo, boys: TheBoysLogo, invincible: InvincibleLogo };
 
+// A file at public/logos/<universe>.svg replaces the built-in mark.
 export function UniverseLogo({ universe, className = 'h-8' }) {
+  const [status, setStatus] = useState({ universe: null, ok: false });
   const Logo = LOGOS[universe];
-  return <Logo className={className} />;
+  const custom = status.universe === universe && status.ok;
+
+  return (
+    <span className="inline-flex shrink-0">
+      {!custom && <Logo className={className} />}
+      <img
+        src={`/logos/${universe}.svg`}
+        alt={custom ? universe : ''}
+        onLoad={() => setStatus({ universe, ok: true })}
+        onError={() => setStatus({ universe, ok: false })}
+        className={custom ? className : 'hidden'}
+      />
+    </span>
+  );
 }

@@ -1,72 +1,85 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { getUniverseLogoSources } from '../lib/media';
 
-const WORD = { fontFamily: 'var(--font-display)', letterSpacing: '0.08em' };
+const WORD = { fontFamily: 'var(--font-display)', letterSpacing: '0.04em' };
 
-function Lockup({ title, width, accent, className, children }) {
+function Lockup({ title, width, from, to, className, children }) {
+  const id = useId().replace(/:/g, '');
   return (
-    <svg viewBox={`0 0 ${width} 40`} role="img" aria-label={title} className={className} style={{ aspectRatio: `${width} / 40` }}>
-      <g fill="none" stroke={accent} strokeWidth="2.5" strokeLinejoin="miter">{children}</g>
-      <text x="48" y="31" fill="currentColor" fontSize="30" textLength={width - 52} lengthAdjust="spacingAndGlyphs" style={WORD}>
+    <svg viewBox={`0 0 ${width} 48`} role="img" aria-label={title} className={className} style={{ aspectRatio: `${width} / 48` }}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={from} />
+          <stop offset="0.45" stopColor="#ffffff" />
+          <stop offset="0.6" stopColor={from} />
+          <stop offset="1" stopColor={to} />
+        </linearGradient>
+      </defs>
+      <g fill={`url(#${id})`}>{children}</g>
+      <text x="56" y="40" fill="currentColor" fontSize="42" textLength={width - 58} lengthAdjust="spacingAndGlyphs" style={WORD}>
         {title.toUpperCase()}
       </text>
     </svg>
   );
 }
 
-export function MarvelLogo({ className, accent = '#e5383b' }) {
+export function MarvelLogo({ className }) {
   return (
-    <Lockup title="Marvel" width={160} accent={accent} className={className}>
-      <path d="M20 3 35 11.5v17L20 37 5 28.5v-17z" />
-      <path d="M20 10v20M11.5 15l17 10M28.5 15l-17 10" />
+    <Lockup title="Marvel" width={204} from="#ff4d4f" to="#8f0f13" className={className}>
+      <path d="M24 0 31 17l17 7-17 7-7 17-7-17-17-7 17-7z" />
     </Lockup>
   );
 }
 
-export function DcLogo({ className, accent = '#2f7bff' }) {
+export function DcLogo({ className }) {
   return (
-    <Lockup title="DC" width={100} accent={accent} className={className}>
-      <path d="M4 4h24v24H4z" />
-      <path d="M12 12h24v24H12z" />
+    <Lockup title="DC" width={126} from="#3b9bff" to="#06408f" className={className}>
+      <path d="M2 46V24C2 11 12 2 24 2v44z" />
+      <path d="M28 2c12 0 20 9 20 22v22H28z" />
     </Lockup>
   );
 }
 
-export function TheBoysLogo({ className, accent = '#d62839' }) {
+export function TheBoysLogo({ className }) {
   return (
-    <Lockup title="The Boys" width={196} accent={accent} className={className}>
-      <path d="M8 36 18 4M18 36 28 4M28 36 38 4" />
-      <path d="M2 24h38" />
+    <Lockup title="The Boys" width={246} from="#ff5263" to="#7a0c18" className={className}>
+      <path d="M0 46 16 2h11L11 46zM16 46 32 2h11L27 46zM32 46 40 24h11l-8 22z" />
     </Lockup>
   );
 }
 
-export function InvincibleLogo({ className, accent = '#f5c518' }) {
+export function InvincibleLogo({ className }) {
   return (
-    <Lockup title="Invincible" width={208} accent={accent} className={className}>
-      <path d="M4 22 20 6l16 16" />
-      <path d="M4 35 20 19l16 16" />
+    <Lockup title="Invincible" width={266} from="#ffb347" to="#c2410c" className={className}>
+      <path d="M24 0 48 24H34L24 14 14 24H0z" />
+      <path d="M24 22 48 46H34L24 36 14 46H0z" />
     </Lockup>
   );
 }
 
 const LOGOS = { marvel: MarvelLogo, dc: DcLogo, boys: TheBoysLogo, invincible: InvincibleLogo };
 
-// A file at public/logos/<universe>.svg replaces the built-in mark.
+// Checks ImageKit (public/logos/<universe>.svg, then root) and local /logos/<universe>.svg before falling back to SVG.
 export function UniverseLogo({ universe, className = 'h-8' }) {
-  const [status, setStatus] = useState({ universe: null, ok: false });
+  const sources = getUniverseLogoSources(universe);
+  const [state, setState] = useState({ universe, attempt: 0, ok: false });
+  const current = state.universe === universe ? state : { universe, attempt: 0, ok: false };
   const Logo = LOGOS[universe];
-  const custom = status.universe === universe && status.ok;
+  const src = sources[current.attempt];
 
   return (
-    <span className="inline-flex shrink-0">
-      {!custom && <Logo className={className} />}
-      <img
-        src={`/logos/${universe}.svg`}
-        alt={custom ? universe : ''}
-        onLoad={() => setStatus({ universe, ok: true })}
-        onError={() => setStatus({ universe, ok: false })}
-        className={custom ? className : 'hidden'}
-      />
+    <span className="inline-flex shrink-0 justify-center">
+      {!current.ok && <Logo className={className} />}
+      {src && (
+        <img
+          key={src}
+          src={src}
+          alt={current.ok ? universe : ''}
+          onLoad={() => setState({ universe, attempt: current.attempt, ok: true })}
+          onError={() => setState({ universe, attempt: current.attempt + 1, ok: false })}
+          className={current.ok ? className : 'hidden'}
+        />
+      )}
     </span>
   );
 }

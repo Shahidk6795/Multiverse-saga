@@ -1,10 +1,114 @@
 import { useEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
+import {
+  AnimatePresence, motion, wrap,
+  useAnimationFrame, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform, useVelocity,
+} from 'framer-motion';
 import { UniverseLogo } from './UniverseLogos';
 import { ROSTER } from '../data/multiverseRoster';
+import { getHeroCutoutSources, getHeroVideoSources } from '../lib/media';
+import { sfx, toggleSfx, useSfxEnabled } from '../lib/sound';
 
-gsap.registerPlugin(useGSAP);
+const EASE = [0.16, 1, 0.3, 1];
+export const SPRING = { type: 'spring', stiffness: 360, damping: 26 };
+const EDGE_MASK = 'radial-gradient(ellipse 52% 60% at 50% 42%, black 55%, transparent 100%)';
+
+// Diagonal shutter: closed -> slanted leading edge -> open.
+const SHUT = 'polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)';
+const SLANT = 'polygon(0% 0%, 100% 0%, 55% 100%, 0% 100%)';
+const OPEN = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
+export const shutter = (delay = 0) => ({
+  clipPath: [SHUT, SLANT, OPEN],
+  transition: {
+    default: { ...SPRING, delay },
+    clipPath: { duration: 0.42, times: [0, 0.55, 1], ease: 'easeInOut', delay },
+  },
+  transitionEnd: { clipPath: 'none' },
+});
+
+/** Accent blade that slams across a stage. Remount it with a new key to replay. */
+export function Blade({ color }) {
+  return (
+    <motion.div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-y-0 -left-1/4 w-[150%]"
+      style={{ background: `linear-gradient(90deg, transparent, ${color} 30%, #f4f4f5 50%, ${color} 70%, transparent)`, skewX: -18 }}
+      initial={{ x: '-110%' }}
+      animate={{ x: '110%' }}
+      transition={{ duration: 0.45, ease: [0.7, 0, 0.2, 1] }}
+    />
+  );
+}
+
+/** Cursor-driven 3D tilt plus opposing parallax for background, light and hero. */
+export function useTiltStage(reduced) {
+  const px = useMotionValue(0);
+  const py = useMotionValue(0);
+  const sx = useSpring(px, { stiffness: 140, damping: 18, mass: 0.6 });
+  const sy = useSpring(py, { stiffness: 140, damping: 18, mass: 0.6 });
+
+  useEffect(() => {
+    px.set(0);
+    py.set(0);
+    if (reduced || window.matchMedia('(pointer: coarse)').matches) return undefined;
+    const onMove = (event) => {
+      px.set(event.clientX / window.innerWidth - 0.5);
+      py.set(event.clientY / window.innerHeight - 0.5);
+    };
+    window.addEventListener('pointermove', onMove);
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [reduced, px, py]);
+
+  const range = [-0.5, 0.5];
+  return {
+    stage: { rotateX: useTransform(sy, range, [7, -7]), rotateY: useTransform(sx, range, [-10, 10]), transformStyle: 'preserve-3d' },
+    back: { x: useTransform(sx, range, [60, -60]), y: useTransform(sy, range, [28, -28]), z: -40, scale: 1.08 },
+    light: { x: useTransform(sx, range, [-120, 120]), y: useTransform(sy, range, [-70, 70]), z: -60 },
+    hero: {
+      x: useTransform(sx, range, [-38, 38]),
+      y: useTransform(sy, range, [-16, 16]),
+      z: 60,
+      scale: useTransform(sy, range, [0.98, 1.03]),
+    },
+  };
+}
+
+/** Endless giant lettering that drifts, then surges with scroll velocity. */
+export function KineticMarquee({ text, direction = -1, speed = 2.5, className = '' }) {
+  const reduced = useReducedMotion();
+  const offset = useMotionValue(direction < 0 ? 0 : -50);
+  const { scrollY } = useScroll();
+  const velocity = useSpring(useVelocity(scrollY), { stiffness: 400, damping: 50 });
+  const x = useTransform(offset, (value) => `${value}%`);
+
+  useAnimationFrame((_, delta) => {
+    if (reduced) return;
+    const boost = 1 + Math.min(Math.abs(velocity.get()) / 250, 10);
+    offset.set(wrap(-50, 0, offset.get() + direction * speed * boost * (Math.min(delta, 64) / 1000)));
+  });
+
+  // Short words ("A", "DC") need more copies so each half still spans the screen.
+  const copies = Array.from({ length: Math.max(4, 2 * Math.ceil(8 / text.length)) }, (_, i) => i);
+
+  return (
+    <div aria-hidden="true" className={`pointer-events-none select-none overflow-hidden whitespace-nowrap font-display text-[18vw] uppercase leading-[0.95] ${className}`}>
+      <motion.div className="flex w-max" style={{ x }}>
+        {[0, 1].map((half) => (
+          <div key={half} className="flex">
+            {copies.map((i) => (
+              <span
+                key={i}
+                className="pr-[0.3em]"
+                style={i % 2 ? { color: 'transparent', WebkitTextStroke: '1px rgba(255,255,255,0.18)' } : { color: 'rgba(244,244,245,0.14)' }}
+              >
+                {text}
+              </span>
+            ))}
+          </div>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
 
 function Monogram({ hero, accent }) {
   return (
@@ -17,21 +121,17 @@ function Monogram({ hero, accent }) {
   );
 }
 
-const EDGE_MASK = 'radial-gradient(ellipse 52% 60% at 50% 42%, black 55%, transparent 100%)';
-
-// Callers key this by slug and variant, so the fallback chain restarts for each look.
-function Portrait({ hero, variant, liveImage }) {
+export function Portrait({ hero, variant, liveImage }) {
   const [failed, setFailed] = useState([]);
   const [loaded, setLoaded] = useState(null);
-  const cutouts = [`${hero.slug}-${variant.id}.webp`, `${hero.slug}-${variant.id}.png`, `${hero.slug}.webp`, `${hero.slug}.png`].map((file) => `/heroes/${file}`);
-  // The live photo shows one specific portrayal, so other actors never borrow it.
+  const cutouts = getHeroCutoutSources(hero.slug, variant.id, hero.variants.length > 1);
   const still = variant.id === hero.liveVariant ? liveImage : null;
   const src = [...cutouts, still].find((url) => url && !failed.includes(url));
   const isStill = src && !cutouts.includes(src);
 
   return (
     <div className="relative h-full w-full">
-      {(!src || loaded !== src) && <div className="absolute inset-0"><Monogram hero={hero} accent={variant.accent} /></div>}
+      {(!src || loaded !== src) && <div className="absolute inset-0"><Monogram accent={variant.accent} hero={hero} /></div>}
       {src && (
         <div className="absolute inset-0" style={isStill ? { maskImage: EDGE_MASK } : undefined}>
           <img
@@ -41,7 +141,7 @@ function Portrait({ hero, variant, liveImage }) {
             ref={(node) => { if (node?.complete && node.naturalWidth) setLoaded(src); }}
             onLoad={() => setLoaded(src)}
             onError={() => setFailed((list) => (list.includes(src) ? list : [...list, src]))}
-            className={`h-full w-full grayscale-25 contrast-125 ${isStill ? 'object-cover object-top' : 'object-contain object-bottom'} ${loaded === src ? 'opacity-100' : 'opacity-0'}`}
+            className={`h-full w-full contrast-115 saturate-110 drop-shadow-[0_14px_28px_rgba(0,0,0,0.85)] ${isStill ? 'object-cover object-top' : 'object-contain object-bottom'} ${loaded === src ? 'opacity-100' : 'opacity-0'}`}
           />
         </div>
       )}
@@ -49,48 +149,55 @@ function Portrait({ hero, variant, liveImage }) {
   );
 }
 
-function Backdrop({ hero, variant, enabled }) {
-  const sources = [`/videos/${hero.slug}-${variant.id}.mp4`, hero.bgVideo];
+function Reel({ hero, enabled }) {
+  const sources = getHeroVideoSources(hero.slug, hero.bgVideo);
   const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
   const src = sources[attempt];
-  const playing = enabled && src && ready;
 
+  if (!enabled || !src) return null;
   return (
-    <div aria-hidden="true" className="absolute inset-0 z-0 overflow-hidden">
-      <div className={`absolute inset-0 transition-opacity duration-1000 ${playing ? 'opacity-0' : 'opacity-100'}`} style={{ background: `radial-gradient(ellipse at 50% 45%, ${variant.accent}38 0%, transparent 62%)` }} />
-      {enabled && src && (
-        <video
-          key={src}
-          src={src}
-          autoPlay
-          muted
-          loop
-          playsInline
-          onCanPlay={() => setReady(true)}
-          onError={() => { setReady(false); setAttempt((value) => value + 1); }}
-          className={`h-full w-full object-cover contrast-125 saturate-75 transition-opacity duration-1000 ${ready ? 'opacity-30' : 'opacity-0'}`}
-        />
-      )}
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 25%, #0b0b0e 92%)' }} />
-      <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, #0b0b0e 10%, transparent 65%)' }} />
-    </div>
+    <motion.video
+      key={src}
+      aria-hidden="true"
+      src={src}
+      autoPlay
+      muted
+      loop
+      playsInline
+      initial={{ opacity: 0 }}
+      animate={{ opacity: ready ? 1 : 0 }}
+      transition={{ duration: 0.5 }}
+      onCanPlay={() => setReady(true)}
+      onError={() => { setReady(false); setAttempt((value) => value + 1); }}
+      className="absolute inset-0 h-full w-full object-cover contrast-110"
+    />
   );
 }
 
 export default function CharacterStage({ hero, variantId, liveImage, onHome, onSelect, onVariant }) {
   const variant = hero.variants.find((item) => item.id === variantId) || hero.variants[0];
   const lines = variant.dialogues;
-  const root = useRef(null);
   const stage = useRef(null);
+  const sound = useSfxEnabled();
+  const reduced = useReducedMotion();
+  const tilt = useTiltStage(reduced);
   const [quoteIndex, setQuoteIndex] = useState(0);
   const [bgReelEnabled, setBgReelEnabled] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   const position = ROSTER.findIndex((item) => item.slug === hero.slug);
   const previous = ROSTER[(position - 1 + ROSTER.length) % ROSTER.length];
   const next = ROSTER[(position + 1) % ROSTER.length];
-  const longest = Math.max(hero.leftWord.length, hero.rightWord.length);
-  const sizes = { '--wide': `min(15vw, ${94 / longest}vw)`, '--narrow': `min(30vw, ${170 / longest}vw)` };
+  const totalChars = hero.leftWord.length + hero.rightWord.length;
+  const titleSize = `clamp(2.2rem, min(${165 / totalChars}vw, 14svh), 9rem)`;
+  const manyActors = new Set(hero.variants.map((entry) => entry.actor)).size > 1;
+  const lookKey = `${hero.slug}-${variant.id}`;
+  // Lifts darker accents so 11px labels stay readable on obsidian.
+  const readable = `color-mix(in srgb, ${variant.accent} 65%, white)`;
+
+  const progress = useMotionValue(0);
+  const { scrollY } = useScroll();
+  const sinkY = useTransform(scrollY, [0, 700], [0, reduced ? 0 : 64]);
 
   useEffect(() => setQuoteIndex(0), [hero.slug, variant.id]);
 
@@ -99,41 +206,33 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.key === 'ArrowLeft') onSelect(previous.slug);
       if (event.key === 'ArrowRight') onSelect(next.slug);
+      if (event.key === 'Escape') onHome();
+      if (event.code === 'Space' && !event.target.closest('button, a, input, textarea, select')) {
+        event.preventDefault();
+        if (event.repeat) return;
+        sfx.click();
+        setQuoteIndex((value) => (value + 1) % variant.dialogues.length);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [previous.slug, next.slug, onSelect]);
+  }, [previous.slug, next.slug, onSelect, onHome, variant]);
 
-  useGSAP(() => {
-    gsap.fromTo(root.current, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.6, ease: 'power3.out', clearProps: 'transform' });
-  }, { scope: root });
-
-  useGSAP(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches) return undefined;
-    const mover = (target) => gsap.quickTo(target, 'x', { duration: 0.7, ease: 'power3.out' });
-    const cutout = mover('[data-cutout]');
-    const words = mover('[data-words]');
-    const onMove = (event) => {
-      const offset = event.clientX / window.innerWidth - 0.5;
-      cutout(offset * 28);
-      words(offset * -16);
+  useEffect(() => {
+    const track = () => {
+      const dossier = document.getElementById('dossier');
+      if (!dossier) return;
+      const end = dossier.offsetTop + dossier.offsetHeight - window.innerHeight;
+      progress.set(Math.min(1, Math.max(0, window.scrollY / Math.max(1, end))));
     };
-    window.addEventListener('mousemove', onMove);
-    return () => window.removeEventListener('mousemove', onMove);
-  }, { scope: root });
-
-  useGSAP(() => {
-    gsap.fromTo('[data-word]', { yPercent: 115 }, { yPercent: 0, duration: 0.85, ease: 'power4.out', stagger: 0.08 });
-    gsap.fromTo('[data-watermark]', { xPercent: 14, opacity: 0 }, { xPercent: 0, opacity: 1, duration: 1.1, ease: 'expo.out' });
-      }, { scope: root, dependencies: [hero.slug] });
-
-  useGSAP(() => {
-    gsap.fromTo('[data-variant]', { x: 28, opacity: 0 }, { x: 0, opacity: 1, duration: 0.55, stagger: 0.05, ease: 'power3.out' });
-  }, { scope: root, dependencies: [hero.slug, variant.id] });
-
-  useGSAP(() => {
-    gsap.fromTo('[data-quote]', { yPercent: 110 }, { yPercent: 0, duration: 0.6, ease: 'power4.out' });
-  }, { scope: root, dependencies: [hero.slug, variant.id, quoteIndex] });
+    track();
+    window.addEventListener('scroll', track, { passive: true });
+    window.addEventListener('resize', track);
+    return () => {
+      window.removeEventListener('scroll', track);
+      window.removeEventListener('resize', track);
+    };
+  }, [hero.slug, variant.id, progress]);
 
   const safeIndex = quoteIndex < lines.length ? quoteIndex : 0;
   const quote = lines[safeIndex];
@@ -141,84 +240,169 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
 
   const chooseQuote = (index) => {
     setQuoteIndex(index);
-    stage.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    stage.current?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'end' });
   };
 
-  const word = 'block whitespace-nowrap font-display uppercase leading-[0.95] text-[length:var(--narrow)] md:text-[length:var(--wide)]';
-
   return (
-    <div ref={root} className="bg-ink">
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.25 }}
+      className="bg-[#050507]"
+      onClickCapture={(event) => event.detail > 0 && event.target.closest('button')?.blur()}
+    >
+      <motion.div aria-hidden="true" className="fixed inset-x-0 top-0 z-50 h-0.5 origin-left" style={{ background: variant.accent, scaleX: progress }} />
       <header className="sticky top-0 z-40 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-rule bg-ink px-4 md:px-10">
         <button type="button" onClick={onHome} className="label justify-self-start py-2">← <span className="hidden md:inline">Back to vault</span><span className="md:hidden">Vault</span></button>
-        <div className="flex items-center gap-3">
-          <UniverseLogo universe={hero.universe} className="h-5 md:h-6" />
-          <span className="label hidden text-mute lg:inline">{hero.universeLabel}</span>
+        <div className="flex items-center justify-center">
+          <UniverseLogo className="h-5 md:h-6" universe={hero.universe} />
         </div>
         <div className="flex items-center gap-3 justify-self-end md:gap-6">
-          <button type="button" aria-pressed={bgReelEnabled} onClick={() => setBgReelEnabled((value) => !value)} className="label py-2 text-mute">
+          <button type="button" data-sfx-toggle aria-pressed={sound} onClick={toggleSfx} className="label whitespace-nowrap py-2 text-mute">SFX: {sound ? 'on' : 'off'}</button>
+          <button type="button" aria-pressed={bgReelEnabled} onClick={() => setBgReelEnabled((value) => !value)} className="label whitespace-nowrap py-2 text-mute">
             <span className="hidden md:inline">BG </span>Reel: {bgReelEnabled ? 'on' : 'off'}
           </button>
-          <button type="button" onClick={() => onSelect(next.slug)} className="label py-2"><span className="hidden md:inline">Next character </span>→</button>
+          <button type="button" aria-label="Next character" onClick={() => onSelect(next.slug)} className="label py-2"><span className="hidden md:inline">Next character </span>→</button>
         </div>
       </header>
 
-      <section ref={stage} aria-label={hero.name} className="relative flex h-[calc(100svh-3.5rem)] min-h-[40rem] flex-col overflow-hidden" style={sizes}>
-        <Backdrop key={`${hero.slug}-${variant.id}`} hero={hero} variant={variant} enabled={bgReelEnabled} />
+      <section ref={stage} aria-label={hero.name} className="relative flex flex-col overflow-hidden bg-[#050507] md:h-[calc(100svh-3.5rem)] md:min-h-[38rem]">
+        <h1 aria-label={hero.name} className="pointer-events-none relative z-20 flex shrink-0 items-baseline justify-start gap-[0.25em] whitespace-nowrap px-4 py-2 font-display uppercase leading-none md:px-8" style={{ fontSize: titleSize }}>
+          {[hero.leftWord, hero.rightWord].map((part, i) => (
+            <span key={i} aria-hidden="true" className="block overflow-hidden pt-[0.08em]">
+              <motion.span
+                key={`${hero.slug}-${part}`}
+                className="block"
+                initial={{ y: '115%', skewY: 8 }}
+                animate={{ y: '0%', skewY: 0 }}
+                transition={{ ...SPRING, delay: i * 0.07 }}
+                style={{ color: i ? variant.accent : undefined }}
+              >
+                {part}
+              </motion.span>
+            </span>
+          ))}
+        </h1>
 
-        <div className="relative z-30 border-b border-rule bg-ink/85">
-          <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-4 py-3 md:px-10">
-            <p data-variant className="font-display text-2xl uppercase">{variant.actor}</p>
-            <p data-variant className="label text-mute">{variant.era}</p>
-            <p data-variant className="label" style={{ color: variant.accent }}>{variant.suit}</p>
+        <div className="relative flex flex-col md:block md:min-h-0 md:flex-1">
+          {/* 3D stage: video, light, lettering and cutout */}
+          <div className="relative h-[52svh] md:absolute md:inset-0 md:h-auto" style={{ perspective: 1200 }}>
+            <motion.div className="absolute inset-0" style={tilt.stage}>
+              <motion.div
+                className="absolute inset-y-0 right-0 w-full [clip-path:polygon(18%_0,100%_0,100%_100%,0%_100%)] md:w-[66%]"
+                style={{ z: -90, scale: 1.1 }}
+                initial={false}
+                animate={{ backgroundColor: variant.accent }}
+                transition={{ duration: 0.3 }}
+              >
+                <Reel enabled={bgReelEnabled} hero={hero} key={hero.slug} />
+                <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-ink)_0%,transparent_28%),linear-gradient(to_right,var(--color-ink)_0%,transparent_34%),radial-gradient(ellipse_at_center,transparent_55%,rgba(11,11,14,0.65)_100%)]" />
+                <Blade key={lookKey} color={variant.accent} />
+              </motion.div>
+
+              <motion.div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-[20%] top-0 h-full w-[60%]"
+                style={{ ...tilt.light, background: `radial-gradient(closest-side, ${variant.accent}99, transparent)` }}
+              />
+
+              <motion.div className="absolute inset-x-0 top-[6%]" style={tilt.back}>
+                <KineticMarquee text={hero.leftWord} direction={-1} />
+                <KineticMarquee text={hero.rightWord} direction={1} />
+              </motion.div>
+
+              <motion.div className="pointer-events-none absolute inset-x-0 bottom-0 h-full md:left-[28%] md:right-auto md:w-[40%]" style={tilt.hero}>
+                <motion.div className="absolute inset-0" style={{ y: sinkY }}>
+                  <AnimatePresence initial>
+                    <motion.div
+                      key={lookKey}
+                      className="absolute inset-0"
+                      initial={{ x: 90, scale: 0.92, clipPath: SHUT }}
+                      animate={{ x: 0, scale: 1, ...shutter() }}
+                      exit={{ opacity: 0, x: -60, transition: { duration: 0.14 } }}
+                    >
+                      <Portrait hero={hero} liveImage={liveImage} variant={variant} />
+                    </motion.div>
+                  </AnimatePresence>
+                </motion.div>
+              </motion.div>
+            </motion.div>
           </div>
-          {hero.variants.length > 1 && (
-            <div role="group" aria-label="Actor and suit variants" className="grid grid-cols-2 gap-px border-t border-rule bg-rule md:flex">
-              {hero.variants.map((item) => (
-                <button key={item.id} type="button" aria-pressed={item.id === variant.id} onClick={() => onVariant(item.id)}
-                  className={`label flex-1 border-b-2 px-2 py-3 ${item.id === variant.id ? 'bg-panel text-paper' : 'bg-ink text-mute hover:text-paper'}`}
-                  style={{ borderColor: item.id === variant.id ? item.accent : 'transparent' }}>
-                  {new Set(hero.variants.map((entry) => entry.actor)).size > 1 ? item.actor : item.suit.split(' — ')[0]}
-                </button>
+
+          <div className="relative z-30 flex flex-col justify-end gap-5 px-5 py-5 md:h-full md:w-[32%] md:px-8">
+            <motion.div key={lookKey} initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.06 } } }}>
+              {[
+                [variant.actor, 'font-display text-3xl uppercase leading-none md:text-4xl'],
+                [variant.suit, 'label mt-2 text-mute'],
+              ].map(([text, style], i) => (
+                <div key={i} className="overflow-hidden">
+                  <motion.p className={style} variants={{ hidden: { y: '100%' }, show: { y: '0%', transition: SPRING } }}>
+                    {text}
+                  </motion.p>
+                </div>
               ))}
-            </div>
-          )}
-        </div>
+            </motion.div>
 
-        <div className="relative min-h-0 flex-1">
-          <div data-watermark aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 flex select-none items-center justify-center font-display text-[46vw] leading-none text-ghost md:text-[26vw]">
-            {hero.index}
-          </div>
-          <h1 aria-label={hero.name} data-words className="pointer-events-none absolute inset-x-0 top-[3%] z-10 flex h-[94%] flex-col justify-between px-3 md:top-[18%] md:h-auto md:flex-row md:items-center md:px-6">
-            <span className="block overflow-hidden pt-[0.08em]"><span key={`l-${hero.slug}`} data-word className={word}>{hero.leftWord}</span></span>
-            <span className="block self-end overflow-hidden pt-[0.08em] md:self-auto"><span key={`r-${hero.slug}`} data-word className={word} style={{ color: variant.accent }}>{hero.rightWord}</span></span>
-          </h1>
-          <div className="pointer-events-none absolute inset-0 z-20 flex justify-center">
-            <div data-cutout className="h-[78%] self-end md:h-full w-[min(92vw,68svh)] md:w-[min(44vw,62svh)]">
-              <div data-variant className="cut-fade h-full w-full">
-                <Portrait key={`${hero.slug}-${variant.id}`} hero={hero} variant={variant} liveImage={liveImage} />
+            {hero.variants.length > 1 && (
+              <div role="group" aria-label="Actor and suit variants" className="flex flex-wrap border-b border-rule">
+                {hero.variants.map((item) => {
+                  const active = item.id === variant.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={`${item.actor}, ${item.suit}`}
+                      onClick={() => { sfx.click(); onVariant(item.id); }}
+                      className={`label relative min-h-11 px-3 py-2.5 transition-colors ${active ? 'text-paper' : 'text-mute hover:text-paper'}`}
+                    >
+                      {manyActors ? item.actor.split(' ')[0] : item.suit.split(' — ')[0]}
+                      {active && (
+                        <motion.span
+                          layoutId={`variant-bar-${hero.slug}`}
+                          aria-hidden="true"
+                          className="absolute inset-x-0 -bottom-px h-[3px]"
+                          style={{ background: variant.accent }}
+                          transition={SPRING}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div>
+              <div aria-live="polite" className="flex min-h-16 items-center overflow-hidden">
+                <AnimatePresence mode="wait">
+                  <motion.p
+                    key={`${lookKey}-${safeIndex}`}
+                    initial={{ y: '100%', opacity: 0 }}
+                    animate={{ y: '0%', opacity: 1 }}
+                    exit={{ y: '-100%', opacity: 0 }}
+                    transition={{ duration: 0.2, ease: EASE }}
+                    className={`font-medium leading-snug ${quote.length > 90 ? 'text-xs sm:text-sm' : 'text-base md:text-lg'}`}
+                  >
+                    “{quote}”
+                  </motion.p>
+                </AnimatePresence>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <button type="button" onClick={() => { sfx.click(); setQuoteIndex((safeIndex + 1) % lines.length); }} className="label min-h-11 hover:text-paper">
+                  Next line [{pad(safeIndex + 1)}/{pad(lines.length)}]
+                </button>
+                <button type="button" onClick={() => document.getElementById('dossier')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' })} className="label min-h-11 text-mute hover:text-paper">
+                  Scroll for dossier ↓
+                </button>
               </div>
             </div>
-          </div>
-        </div>
-
-        <div className="relative z-30 border-t border-rule px-5 py-3 text-center">
-          <div className="mx-auto flex h-24 max-w-xl items-center justify-center overflow-hidden">
-            <p key={`${hero.slug}-${variant.id}-${safeIndex}`} data-quote aria-live="polite" className={`font-medium leading-snug ${quote.length > 90 ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>“{quote}”</p>
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-4">
-            <button type="button" onClick={() => setQuoteIndex((safeIndex + 1) % lines.length)} className="label py-2">
-              Next line [{pad(safeIndex + 1)}/{pad(lines.length)}]
-            </button>
-            <a href="#dossier" onClick={(event) => { event.preventDefault(); document.getElementById('dossier').scrollIntoView({ behavior: 'smooth' }); }} className="label py-2 text-mute">
-              Scroll for dossier ↓
-            </a>
           </div>
         </div>
       </section>
 
       <section id="dossier" className="grid scroll-mt-14 border-t border-rule md:grid-cols-2">
         <div className="border-rule px-5 py-14 md:border-r md:px-10">
-          <h2 className="label" style={{ color: variant.accent }}>Who they are</h2>
+          <h2 className="label" style={{ color: readable }}>Who they are</h2>
           <p className="mt-6 text-xl leading-relaxed sm:text-2xl">{variant.whoTheyAre}</p>
           <dl className="mt-10">
             {[['Portrayed by', variant.actor], ['Suit / Edition', variant.suit], ['Era', variant.era], ['Universe', hero.universeLabel], ['Affiliation', hero.affiliation]].map(([term, value]) => (
@@ -230,15 +414,13 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
           </dl>
         </div>
         <div className="border-t border-rule px-5 py-14 md:border-t-0 md:px-10">
-          <h2 className="label" style={{ color: variant.accent }}>Iconic dialogues</h2>
+          <h2 className="label" style={{ color: readable }}>Iconic dialogues</h2>
           <ol className="mt-6">
             {lines.map((line, index) => (
               <li key={line} className="border-t border-rule">
-                <button type="button" onClick={() => chooseQuote(index)} aria-current={index === safeIndex} className="flex w-full gap-5 py-5 text-left">
-                  <span className="label pt-1" style={{ color: index === safeIndex ? variant.accent : '#a1a1aa' }}>{pad(index + 1)}</span>
-                  <span className="text-lg leading-snug text-mute hover:text-paper">
-                    “{line}”
-                  </span>
+                <button type="button" onClick={() => chooseQuote(index)} aria-current={index === safeIndex} className="group flex w-full gap-5 py-5 text-left">
+                  <span className="label pt-1" style={{ color: index === safeIndex ? readable : '#a1a1aa' }}>{pad(index + 1)}</span>
+                  <span className="text-lg leading-snug text-mute group-hover:text-paper">“{line}”</span>
                 </button>
               </li>
             ))}
@@ -254,6 +436,6 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
           </button>
         ))}
       </nav>
-    </div>
+    </motion.div>
   );
 }

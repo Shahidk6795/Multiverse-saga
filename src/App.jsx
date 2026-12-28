@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import CharacterStage from './components/CharacterStage';
 import HomeHub from './components/HomeHub';
 import { fetchLiveActionImages, getHero } from './data/multiverseRoster';
+import { sfx } from './lib/sound';
 
 const readRoute = () => {
   const match = window.location.hash.match(/^#\/character\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/);
@@ -41,6 +42,7 @@ export default function App() {
   }, [slug, variantId]);
 
   const select = useCallback((next) => {
+    sfx.shutter();
     window.location.hash = `/character/${next}`;
   }, []);
 
@@ -50,6 +52,7 @@ export default function App() {
 
   // Replaces the history entry so Back leaves the character instead of replaying suit changes.
   const chooseVariant = useCallback((next) => {
+    sfx.click();
     window.location.replace(`#/character/${slug}/${next}`);
   }, [slug]);
 
@@ -58,7 +61,7 @@ export default function App() {
       {view === 'character' ? (
         <CharacterStage hero={getHero(slug)} variantId={variantId} liveImage={images[slug]} onHome={goHome} onSelect={select} onVariant={chooseVariant} />
       ) : (
-        <HomeHub onSelect={select} />
+        <HomeHub images={images} onSelect={select} />
       )}
     </main>
   );

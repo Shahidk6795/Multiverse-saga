@@ -1,125 +1,221 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  motion, useInView, useMotionTemplate, useMotionValue,
+  useReducedMotion, useScroll, useSpring, useTransform,
+} from 'framer-motion';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import RelicVault from './RelicVault';
+import { Blade, KineticMarquee, Portrait, SPRING, shutter, useTiltStage } from './CharacterStage';
 import { UniverseLogo } from './UniverseLogos';
-import { MEMORIALS, ROSTER, UNIVERSES, castBadge } from '../data/multiverseRoster';
+import { MEMORIALS, ROSTER, UNIVERSES, getHero } from '../data/multiverseRoster';
+import { sfx, toggleSfx, useSfxEnabled } from '../lib/sound';
 
+// RelicVault still animates with GSAP, so the plugins stay registered here.
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-const jump = (id) => document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+const SLICES = {
+  marvel: ['deadpool', 'iron-man', 'spider-man', 'thor', 'wolverine'],
+  dc: ['batman', 'superman', 'wonder-woman', 'joker', 'the-flash'],
+  boys: ['homelander', 'billy-butcher', 'soldier-boy', 'starlight', 'a-train'],
+  invincible: ['omni-man', 'invincible', 'atom-eve', 'rex-splode'],
+};
+const SERIF = { fontFamily: '"Iowan Old Style", "Palatino Linotype", Georgia, serif' };
+const CLOSED = 'polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)';
+const TRIBUTE = { hidden: { opacity: 0, y: 70 }, show: { opacity: 1, y: 0, transition: SPRING } };
 
-export default function HomeHub({ onSelect }) {
-  const root = useRef(null);
-  const [filter, setFilter] = useState('all');
-  const rows = ROSTER.filter((item) => filter === 'all' || item.universe === filter);
+function UniverseSwitcher({ activeId, onPick, barId, className }) {
+  return (
+    <div role="group" aria-label="Universe" className={className}>
+      {UNIVERSES.map((item) => {
+        const active = item.id === activeId;
+        return (
+          <button key={item.id} type="button" aria-label={item.name} aria-pressed={active} onClick={() => onPick(item.id)}
+            className={`relative flex h-11 items-center justify-center px-1 md:px-4 ${active ? 'opacity-100' : 'opacity-55 hover:opacity-100'}`}>
+            <UniverseLogo className="h-3.5 md:h-6" universe={item.id} />
+            {active && <motion.span layoutId={barId} aria-hidden="true" transition={SPRING} className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: item.accent }} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
-  const { contextSafe } = useGSAP(() => {
-    gsap.fromTo('[data-line]', { yPercent: 115 }, { yPercent: 0, duration: 0.9, stagger: 0.1, ease: 'power4.out' });
-    gsap.fromTo('[data-intro]', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, stagger: 0.08, delay: 0.35, ease: 'power3.out' });
-    gsap.utils.toArray('[data-memorial]').forEach((card) => {
-      gsap.fromTo(card, { opacity: 0.2, y: 36 }, { opacity: 1, y: 0, ease: 'none', scrollTrigger: { trigger: card, start: 'top 95%', end: 'top 70%', scrub: 1 } });
-    });
-  }, { scope: root });
+function TiltCard({ hero, liveImage, onOpen, reduced }) {
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const sx = useSpring(px, { stiffness: 260, damping: 20 });
+  const sy = useSpring(py, { stiffness: 260, damping: 20 });
+  const rotateX = useTransform(sy, [0, 1], [12, -12]);
+  const rotateY = useTransform(sx, [0, 1], [-14, 14]);
+  const lightX = useTransform(sx, [0, 1], [0, 100]);
+  const lightY = useTransform(sy, [0, 1], [0, 100]);
+  const sheen = useMotionTemplate`radial-gradient(circle at ${lightX}% ${lightY}%, rgba(255,255,255,0.45), transparent 48%)`;
+
+  const track = (event) => {
+    if (reduced || event.pointerType === 'touch') return;
+    const box = event.currentTarget.getBoundingClientRect();
+    px.set((event.clientX - box.left) / box.width);
+    py.set((event.clientY - box.top) / box.height);
+  };
+  const reset = () => { px.set(0.5); py.set(0.5); };
+
+  return (
+    <motion.button type="button" onClick={() => onOpen(hero.slug)} onPointerMove={track} onPointerLeave={reset}
+      initial="rest" whileHover="pop" whileFocus="pop" whileTap={{ scale: 0.97 }}
+      className="relative block h-full w-full overflow-hidden text-left"
+      style={{ rotateX, rotateY, background: `linear-gradient(165deg, ${hero.accent}, color-mix(in srgb, ${hero.accent} 45%, black))` }}>
+      <motion.span className="absolute inset-x-0 bottom-0 top-6 block origin-bottom" variants={{ rest: { scale: 1, y: 0 }, pop: { scale: 1.12, y: -8 } }} transition={SPRING}>
+        <Portrait hero={hero} liveImage={liveImage} variant={hero.variants[0]} />
+      </motion.span>
+      <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: sheen }} variants={{ rest: { opacity: 0 }, pop: { opacity: 1 } }} />
+      <span className="absolute inset-x-0 bottom-0 block bg-gradient-to-t from-black via-black/70 to-transparent px-3 pb-4 pt-16 text-center">
+        <span className="block -skew-x-6 font-display text-2xl uppercase leading-none [text-shadow:3px_3px_0_#000] lg:text-3xl">{hero.name}</span>
+        <span className="mx-auto mt-2 block h-1 w-10" style={{ background: hero.accent }} />
+      </span>
+    </motion.button>
+  );
+}
+
+export default function HomeHub({ images = {}, onSelect }) {
+  const sound = useSfxEnabled();
+  const reduced = useReducedMotion();
+  const tilt = useTiltStage(reduced);
+  const act = useRef(null);
+  const roster = useRef(null);
+  const rosterSeen = useInView(roster, { once: true, amount: 0.25 });
+  const [universeId, setUniverseId] = useState('marvel');
+  const [leaving, setLeaving] = useState(null);
+  const universe = UNIVERSES.find((item) => item.id === universeId);
+  const slices = SLICES[universeId].map(getHero);
+  const lead = slices[0];
+
+  const { scrollYProgress } = useScroll({ target: act, offset: ['start start', 'end end'] });
+  const zoom = useTransform(scrollYProgress, [0, 1], [1, 3.2]);
+  const wordY = useTransform(scrollYProgress, [0, 0.5], ['0%', '-60%']);
+  const wordOpacity = useTransform(scrollYProgress, [0, 0.5], [1, 0]);
+  const blackout = useTransform(scrollYProgress, [0.55, 1], [0, 1]);
 
   useEffect(() => {
     document.fonts.ready.then(() => ScrollTrigger.refresh());
   }, []);
 
-  useEffect(() => {
-    ScrollTrigger.refresh();
-  }, [filter]);
+  const enter = () => window.scrollTo({ top: document.getElementById('armory').getBoundingClientRect().top + window.scrollY - 56, behavior: reduced ? 'auto' : 'smooth' });
 
-  const open = contextSafe((slug) => {
-    gsap.to(root.current, { opacity: 0, duration: 0.35, ease: 'power2.in', overwrite: true, onComplete: () => onSelect(slug) });
-  });
-
-  const showUniverse = (id) => {
-    setFilter(id);
-    jump('roster');
+  const pickUniverse = (id) => {
+    if (id === universeId) return;
+    sfx.click();
+    setUniverseId(id);
   };
 
   return (
-    <div ref={root} className="bg-ink">
-      <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-4 border-b border-rule bg-ink px-4 md:px-10">
-        <span className="label flex shrink-0 items-center gap-3">
-          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-            <path d="M2 21V3l10 10L22 3v18" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-          <span className="hidden sm:inline">MV // 26</span>
-        </span>
-        <nav aria-label="Sections" className="flex gap-3 overflow-x-auto md:gap-8">
-          {[['armory', 'Armory'], ['universes', 'Universes'], ['memoriam', 'In memoriam', 'Memorial'], ['roster', `Roster [${ROSTER.length}]`, 'Roster']].map(([id, text, short = text]) => (
-            <button key={id} type="button" onClick={() => jump(id)} className="label whitespace-nowrap py-2 text-mute hover:text-paper">
-              <span className="hidden md:inline">{text}</span><span className="md:hidden">{short}</span>
-            </button>
-          ))}
-        </nav>
+    <motion.div className="bg-[#050507]" initial={false} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: 0.25 }}
+      onAnimationComplete={() => leaving && onSelect(leaving)}>
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-rule bg-black px-4 md:px-8">
+        <span className="label">MV // 26</span>
+        <button type="button" data-sfx-toggle aria-pressed={sound} onClick={toggleSfx} className="label py-2">SFX: {sound ? 'on' : 'off'}</button>
       </header>
 
-      <section className="flex min-h-[calc(100svh-3.5rem)] flex-col justify-between border-b border-rule">
-        <div className="flex flex-1 flex-col justify-center px-4 py-12 md:px-10">
-          <h1 aria-label="Multiverse Archive" className="font-display text-[20vw] uppercase leading-[0.95] md:text-[14vw]">
-            {['Multiverse', 'Archive'].map((word) => (
-              <span key={word} className="block overflow-hidden pt-[0.08em]"><span data-line className="block">{word}</span></span>
-            ))}
-          </h1>
-          <p data-intro className="mt-6 max-w-md leading-relaxed text-mute">A relic vault and legends memorial for four worlds: the objects, the people we lost, and every face behind the suit.</p>
-          <button data-intro type="button" onClick={() => jump('armory')} className="label mt-8 self-start py-2">Scroll into the Armory ↓</button>
-        </div>
-        <div id="universes" data-intro className="grid scroll-mt-14 grid-cols-2 gap-px border-t border-rule bg-rule md:grid-cols-4">
-          {UNIVERSES.map((universe) => (
-            <button key={universe.id} type="button" onClick={() => showUniverse(universe.id)} aria-label={`Show ${universe.name} characters`} className="flex h-24 flex-col items-center justify-center gap-2 bg-ink hover:bg-panel">
-              <UniverseLogo universe={universe.id} className="h-7 max-w-[85%] md:h-9" />
-              <span className="h-px w-10" style={{ background: universe.accent }} />
-            </button>
-          ))}
-        </div>
-      </section>
+      <section ref={act} aria-label="Opening" className="relative h-[200svh]">
+        <h1 className="sr-only">{universe.name} universe</h1>
+        <div className="sticky top-0 h-svh overflow-hidden" style={{ background: `linear-gradient(to bottom, #050507, ${universe.accent}66 75%, #050507)` }}>
+          <UniverseSwitcher activeId={universeId} onPick={pickUniverse} barId="bar-opening"
+            className="absolute inset-x-0 top-14 z-30 grid grid-cols-4 gap-1 bg-black px-4 py-1 md:flex md:justify-center md:gap-6" />
 
-      <RelicVault onOpen={open} />
+          <motion.div className="absolute inset-0 origin-[50%_62%]" style={{ scale: zoom }}>
+            <div className="absolute inset-0" style={{ perspective: 1200 }}>
+              <motion.div className="absolute inset-0" style={tilt.stage}>
+                <motion.div aria-hidden="true" className="pointer-events-none absolute left-[10%] top-[10%] h-[80%] w-[80%]"
+                  style={{ ...tilt.light, background: `radial-gradient(closest-side, ${universe.accent}aa, transparent)` }} />
 
-      <section id="memoriam" aria-label="In memoriam" className="scroll-mt-14 border-b border-rule bg-black px-5 py-20 md:px-10">
-        <h2 className="label text-gold">In memoriam // Legends never die</h2>
-        <div className="mt-10 grid gap-px border-y border-gold/30 bg-gold/30 md:grid-cols-2 lg:grid-cols-3">
-          {MEMORIALS.map((person) => (
-            <div key={person.name} className="bg-black">
-              <article data-memorial className="flex h-full flex-col gap-4 py-10 md:px-8">
-                <p className="label text-gold">{person.years}</p>
-                <h3 className="font-display text-4xl uppercase">{person.name}</h3>
-                <p className="text-sm text-mute">{person.role}</p>
-                {person.quote && <blockquote className="mt-2 text-xl leading-snug">“{person.quote}”</blockquote>}
-                <p className={person.quote ? 'label text-mute' : 'mt-2 text-xl leading-snug'}>{person.source}</p>
-              </article>
+                <motion.div className="absolute inset-x-0 top-[20%]" style={tilt.back}>
+                  <motion.div style={{ y: wordY, opacity: wordOpacity }}>
+                    <KineticMarquee key={universeId} text={universe.name} />
+                  </motion.div>
+                </motion.div>
+
+                <motion.svg aria-hidden="true" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full" style={{ z: -20, scale: 1.05 }}>
+                  <path fill="#08080b" d="M0 800V650h90v-60h50v60h60V540l35-40 35 40v110h70v-90h80v60h50V430l40-30v-70l30-70 30-140 30 140 30 70v70l40 30v190h50v-60h80v90h70V540l35-40 35 40v110h60v-60h50v60h90v150z" />
+                  <path fill="none" stroke={universe.accent} strokeWidth="2" d="M600 120v680M530 430h140M510 520h180M150 800V590M1050 800V590" />
+                </motion.svg>
+
+                <motion.div className="pointer-events-none absolute inset-x-0 bottom-0 top-[18%] md:left-[30%] md:right-[30%]" style={tilt.hero}>
+                  <motion.div key={universeId} className="absolute inset-0" initial={{ x: 90, scale: 0.92, clipPath: CLOSED }} animate={{ x: 0, scale: 1, ...shutter() }}>
+                    <Portrait key={lead.slug} hero={lead} liveImage={images?.[lead.slug]} variant={lead.variants[0]} />
+                  </motion.div>
+                </motion.div>
+
+                <motion.div className="pointer-events-none absolute inset-x-0 bottom-40 flex justify-center" style={{ z: 80 }}>
+                  <motion.span key={universeId} className="bg-black px-5 py-3 md:px-8 md:py-4" initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}>
+                    <UniverseLogo className="h-auto w-[52vw] md:w-[20vw]" universe={universeId} />
+                  </motion.span>
+                </motion.div>
+              </motion.div>
             </div>
-          ))}
+          </motion.div>
+
+          <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden"><Blade key={universeId} color={universe.accent} /></div>
+          <button type="button" onClick={enter} className="label absolute bottom-8 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap bg-paper px-8 py-4 text-black">
+            Enter universe →
+          </button>
+          <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-20 bg-[#050507]" style={{ opacity: blackout }} />
         </div>
       </section>
 
-      <section id="roster" aria-label="Roster" className="scroll-mt-14 px-5 py-16 md:px-10">
-        <h2 className="font-display text-5xl uppercase md:text-8xl">Archive roster</h2>
-        <div className="mt-6 flex flex-wrap gap-x-2 border-b border-rule">
-          {[{ id: 'all', name: 'All' }, ...UNIVERSES].map((item) => (
-            <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}
-              className={`label border-b-2 px-3 py-3 ${filter === item.id ? 'border-paper text-paper' : 'border-transparent text-mute'}`}>
-              {item.name}
-            </button>
-          ))}
+      <div onClickCapture={(event) => event.target.closest('[data-burst], [data-stone]') && sfx.thump()}>
+        <RelicVault onOpen={setLeaving} />
+      </div>
+
+      <section aria-label="Character slices" className="relative overflow-hidden bg-black py-12">
+        <div className="relative z-10 mb-6 flex flex-col gap-3 px-4 md:flex-row md:items-end md:justify-between md:px-8">
+          <h2 className="font-display text-5xl uppercase md:text-7xl">Choose a legend</h2>
+          <UniverseSwitcher activeId={universeId} onPick={pickUniverse} barId="bar-roster" className="grid grid-cols-4 gap-1 md:flex" />
         </div>
-        <ul>
-          {rows.map((item) => (
-            <li key={item.slug} className="border-b border-rule">
-              <button type="button" onClick={() => open(item.slug)} className="group grid w-full grid-cols-[2rem_1fr_auto] items-center gap-3 py-4 text-left md:grid-cols-[3rem_1fr_8rem_11rem]">
-                <span className="label text-mute">{item.index}</span>
-                <span className="font-display text-2xl uppercase transition-transform group-hover:translate-x-3 md:text-3xl">{item.name}</span>
-                <span className="label justify-self-end md:justify-self-start" style={{ color: item.accent }}>{castBadge(item)}</span>
-                <span className="hidden justify-self-end md:block"><UniverseLogo universe={item.universe} className="h-5" /></span>
+        <div ref={roster} className="relative">
+          <div className="grid grid-cols-2 gap-1 md:flex md:h-[64svh] md:min-h-96">
+            {slices.map((hero, i) => (
+              <motion.div key={hero.slug}
+                className={`h-[40svh] min-w-0 md:h-auto md:flex-1 md:transition-[flex-grow] md:duration-300 md:hover:flex-[2] md:focus-within:flex-[2] ${slices.length % 2 && i === slices.length - 1 ? 'col-span-2' : ''}`}
+                style={{ perspective: 1200 }}
+                initial={{ x: 90, scale: 0.92, clipPath: CLOSED }}
+                animate={rosterSeen ? { x: 0, scale: 1, ...shutter(i * 0.07) } : undefined}>
+                <TiltCard hero={hero} liveImage={images?.[hero.slug]} onOpen={setLeaving} reduced={reduced} />
+              </motion.div>
+            ))}
+          </div>
+          {rosterSeen && <div className="pointer-events-none absolute inset-0 overflow-hidden"><Blade key={universeId} color={universe.accent} /></div>}
+        </div>
+      </section>
+
+      <section aria-label="In memoriam" className="px-6 py-28 text-center" style={{ background: 'radial-gradient(ellipse 70% 30rem at 50% 0%, #c8a96a33, transparent 70%), #050507' }}>
+        <h2 className="text-5xl italic text-[#ead9ae] md:text-7xl" style={SERIF}>In Memoriam</h2>
+        {MEMORIALS.map((person) => (
+          <motion.article key={person.name} className="mx-auto max-w-3xl py-16" initial="hidden" whileInView="show"
+            viewport={{ once: true, amount: 0.4 }} variants={{ show: { transition: { staggerChildren: 0.1 } } }}>
+            <motion.p variants={TRIBUTE} className="label text-gold">{person.years}</motion.p>
+            <motion.h3 variants={TRIBUTE} className="mt-3 text-4xl text-[#f7f0df] md:text-6xl" style={SERIF}>{person.name}</motion.h3>
+            <motion.p variants={TRIBUTE} className="mt-2 text-mute">{person.role}</motion.p>
+            {person.quote && <motion.blockquote variants={TRIBUTE} className="mt-6 text-2xl italic md:text-3xl" style={SERIF}>“{person.quote}”</motion.blockquote>}
+            <motion.p variants={TRIBUTE} className="label mt-4 text-mute">{person.source}</motion.p>
+          </motion.article>
+        ))}
+      </section>
+
+      <footer aria-label="Billing block" className="px-5 pb-20 text-center">
+        <p className="label text-mute">The full cast</p>
+        <ul className="mx-auto mt-8 flex max-w-5xl flex-wrap items-baseline justify-center gap-x-5 gap-y-2">
+          {ROSTER.map((hero) => (
+            <li key={hero.slug}>
+              <button type="button" onClick={() => setLeaving(hero.slug)} className="font-display uppercase underline-offset-4 hover:underline">
+                <span className="text-xs text-mute">{hero.variants[0].actor.replace(' (voice)', '')} as </span>
+                <span className="text-2xl">{hero.name}</span>
               </button>
             </li>
           ))}
         </ul>
-      </section>
-    </div>
+        <p className="label mt-12 text-mute">Unofficial fan project</p>
+      </footer>
+    </motion.div>
   );
 }

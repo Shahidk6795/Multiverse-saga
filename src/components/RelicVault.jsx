@@ -4,6 +4,7 @@ import { useGSAP } from '@gsap/react';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { UniverseLogo } from './UniverseLogos';
 import { getHero } from '../data/multiverseRoster';
+import { getRelicSources } from '../lib/media';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -18,9 +19,13 @@ const STONES = [
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// A file at public/relics/<id>.png replaces the built-in artwork and keeps every animation.
+// Checks ImageKit (public/relics/<id>.png, then root) and local /relics/<id>.png before falling back to SVG.
 function Art({ id, label, children }) {
+  const sources = getRelicSources(id);
+  const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
+  const src = sources[attempt];
+
   return (
     <>
       {!ready && (
@@ -36,21 +41,31 @@ function Art({ id, label, children }) {
           {children}
         </svg>
       )}
-      <img src={`/relics/${id}.png`} alt={label} onLoad={() => setReady(true)} onError={() => setReady(false)} className={ready ? 'h-full w-full object-contain' : 'hidden'} />
+      {src && (
+        <img
+          key={src}
+          src={src}
+          alt={label}
+          onLoad={() => setReady(true)}
+          onError={() => { setReady(false); setAttempt((value) => value + 1); }}
+          className={ready ? 'h-full w-full object-contain' : 'hidden'}
+        />
+      )}
     </>
   );
 }
 
-function Info({ code, title, universe, hint, wielder, onOpen, children }) {
+function Info({ code, title, universe, hint, wielder, lore, onOpen, children }) {
   return (
     <div className="relative z-10 flex flex-col items-start gap-3">
       <p className="label text-mute">{code}</p>
       <h3 className="font-display text-4xl uppercase leading-none md:text-6xl">{title}</h3>
       <UniverseLogo universe={universe} className="h-5" />
+      <p className="max-w-sm text-sm leading-relaxed text-mute">{lore}</p>
       <p className="label text-gold">[{hint}]</p>
       {children}
       <button type="button" onClick={() => onOpen(wielder)} className="label mt-2 border border-rule bg-ink px-4 py-3 hover:border-paper">
-        Open {getHero(wielder).name} dossier →
+        Open wielder: {getHero(wielder).name} →
       </button>
     </div>
   );
@@ -87,7 +102,7 @@ function AegisRelic({ onOpen }) {
           </button>
         </div>
       </div>
-      <Info code="Artifact 01 / Defence" title="The Aegis" universe="marvel" hint="Click to throw" wielder="captain-america" onOpen={onOpen} />
+      <Info code="Artifact 01 / Defence" title="The Aegis" lore="Carried by the first to stand up and the last to step back. It has stopped more than it has struck." universe="marvel" hint="Click to throw" wielder="captain-america" onOpen={onOpen} />
     </article>
   );
 }
@@ -109,7 +124,7 @@ function CoreRelic({ onOpen }) {
 
   return (
     <article ref={root} className="grid items-center gap-8 overflow-hidden border-b border-rule px-5 py-16 md:grid-cols-2 md:px-10">
-      <Info code="Artifact 02 / Power" title="Plasma Core" universe="marvel" hint="Click core to surge" wielder="iron-man" onOpen={onOpen} />
+      <Info code="Artifact 02 / Power" title="Plasma Core" lore="Built to keep one inventor alive, then rebuilt to power everything he wore." universe="marvel" hint="Click core to surge" wielder="iron-man" onOpen={onOpen} />
       <div className="flex h-80 items-center justify-center md:h-[28rem]">
         <div data-scrub className="relative h-60 w-60 md:h-80 md:w-80">
           <div aria-hidden="true" className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, #38bdf866, transparent 65%)' }} />
@@ -146,7 +161,7 @@ function StonesRelic({ onOpen }) {
   });
 
   return (
-    <article ref={root} className="grid items-center gap-8 overflow-hidden border-b border-rule px-5 py-16 md:grid-cols-2 md:px-10">
+    <article ref={root} className="grid items-center gap-8 overflow-hidden border-b border-rule px-5 py-16 transition-colors duration-700 md:grid-cols-2 md:px-10" style={{ backgroundColor: active ? `color-mix(in srgb, ${active.color} 30%, #0b0b0e)` : undefined }}>
       <div className="order-2 flex justify-center md:order-1">
         <div className="relative h-72 w-72 md:h-96 md:w-96">
           <div data-shock aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-full opacity-0" style={{ background: `radial-gradient(circle, transparent 35%, ${active?.color || '#fff'} 55%, transparent 70%)` }} />
@@ -169,7 +184,7 @@ function StonesRelic({ onOpen }) {
         </div>
       </div>
       <div className="order-1 md:order-2">
-        <Info code="Artifact 03 / Cosmic" title="The Six Stones" universe="marvel" hint="Click stones to ignite" wielder="doctor-strange" onOpen={onOpen}>
+        <Info code="Artifact 03 / Cosmic" title="The Six Stones" lore="Six fragments of creation. Together they answer to whoever can survive holding them." universe="marvel" hint="Click stones to ignite" wielder="doctor-strange" onOpen={onOpen}>
           <p aria-live="polite" className="min-h-12 max-w-sm text-mute">{active ? `${active.name} Stone. ${active.power}` : 'Six stones, dormant. Choose one.'}</p>
         </Info>
       </div>
@@ -179,20 +194,7 @@ function StonesRelic({ onOpen }) {
 
 const ARMORY = [
   {
-    id: 'mjolnir', code: 'Artifact 04 / Storm', title: 'Mjolnir', universe: 'marvel', hint: 'Click to call lightning', wielder: 'thor', effect: 'storm',
-    art: (
-      <>
-        <path d="M40 40h120l14 14v42l-14 14H40L26 96V54z" fill="url(#mjolnir-steel)" />
-        <path d="M46 52h108v46H46z" fill="none" stroke="#27272a" strokeWidth="3" />
-        <path d="M70 75 85 60l15 15 15-15 15 15-15 15-15-15-15 15z" fill="none" stroke="#27272a" strokeWidth="3" />
-        <path d="M90 110h20v66H90z" fill="#78350f" />
-        <path d="M90 124l20 10M90 142l20 10M90 160l20 10" stroke="#d6a76a" strokeWidth="3" />
-        <path d="M86 176h28v12H86z" fill="url(#mjolnir-steel)" />
-      </>
-    ),
-  },
-  {
-    id: 'blade', code: 'Artifact 05 / Night', title: 'Throwing Blade', universe: 'dc', hint: 'Click to spin', wielder: 'batman', effect: 'spin',
+    id: 'blade', lore: 'Balanced for silence. It is meant to disarm, never to kill.', code: 'Artifact 04 / Night', title: 'Throwing Blade', universe: 'dc', hint: 'Click to spin', wielder: 'batman', effect: 'spin',
     art: (
       <>
         <path d="M100 8c6 52 30 82 90 92-60 4-84 22-90 66-6-44-30-62-90-66 60-10 84-40 90-92z" fill="#27272a" stroke="url(#blade-steel)" strokeWidth="4" />
@@ -201,7 +203,7 @@ const ARMORY = [
     ),
   },
   {
-    id: 'serum', code: 'Artifact 06 / Serum', title: 'Compound-V', universe: 'boys', hint: 'Click to agitate', wielder: 'homelander', effect: 'bubble',
+    id: 'serum', lore: 'The blue secret behind every Vought origin story.', code: 'Artifact 05 / Serum', title: 'Compound-V', universe: 'boys', hint: 'Click to agitate', wielder: 'homelander', effect: 'bubble',
     art: (
       <>
         <path d="M72 22h56v20H72z" fill="url(#serum-steel)" />
@@ -213,7 +215,7 @@ const ARMORY = [
     ),
   },
   {
-    id: 'crest', code: 'Artifact 07 / Empire', title: 'Conquest Crest', universe: 'invincible', hint: 'Click to strike', wielder: 'omni-man', effect: 'strike',
+    id: 'crest', lore: 'The mark of an empire that calls conquest a kindness.', code: 'Artifact 06 / Empire', title: 'Conquest Crest', universe: 'invincible', hint: 'Click to strike', wielder: 'omni-man', effect: 'strike',
     art: (
       <>
         <path d="M100 8 188 70l-34 112H46L12 70z" fill="url(#crest-steel)" />
@@ -237,10 +239,7 @@ function ArmoryRelic({ relic, onOpen }) {
   }, { scope: root });
 
   const act = contextSafe(() => {
-    if (relic.effect === 'storm') {
-      gsap.fromTo('[data-bolt]', { opacity: 1 }, { opacity: 0, duration: 0.14, stagger: { each: 0.06, repeat: 3 }, overwrite: true });
-      gsap.fromTo('[data-burst]', { x: -6 }, { x: 0, duration: 0.6, ease: 'elastic.out(1, 0.2)' });
-    } else if (relic.effect === 'spin') {
+    if (relic.effect === 'spin') {
       gsap.to('[data-burst]', { rotation: '+=1440', duration: 1.2, ease: 'power3.out' });
     } else if (relic.effect === 'bubble') {
       gsap.fromTo('[data-bubble]', { y: 0, opacity: 1 }, { y: -60, opacity: 0, duration: 0.9, stagger: 0.1, ease: 'power1.in', onComplete: () => gsap.set('[data-bubble]', { y: 0, opacity: 1 }) });
@@ -257,14 +256,9 @@ function ArmoryRelic({ relic, onOpen }) {
           <button type="button" data-burst onClick={act} aria-label={`Activate ${relic.title}`} className="block h-full w-full">
             <Art id={relic.id} label={relic.title}>{relic.art}</Art>
           </button>
-          {relic.effect === 'storm' && (
-            <svg aria-hidden="true" viewBox="0 0 200 200" className="pointer-events-none absolute -inset-8 h-[calc(100%+4rem)] w-[calc(100%+4rem)]" fill="none" stroke="#bfdbfe" strokeWidth="2">
-              {['M100 40 82 22l12-4L76 0', 'M160 70l24-12-4 14 20-6', 'M40 70 16 56l5 16-21-2', 'M150 130l22 18-14 3 16 24', 'M50 130l-20 22 14 2-12 28'].map((d) => <path key={d} data-bolt d={d} opacity="0" />)}
-            </svg>
-          )}
         </div>
       </div>
-      <Info code={relic.code} title={relic.title} universe={relic.universe} hint={relic.hint} wielder={relic.wielder} onOpen={onOpen} />
+      <Info code={relic.code} title={relic.title} universe={relic.universe} hint={relic.hint} wielder={relic.wielder} lore={relic.lore} onOpen={onOpen} />
     </article>
   );
 }
@@ -279,7 +273,7 @@ export default function RelicVault({ onOpen }) {
       <AegisRelic onOpen={onOpen} />
       <CoreRelic onOpen={onOpen} />
       <StonesRelic onOpen={onOpen} />
-      <div className="grid gap-px border-b border-rule bg-rule md:grid-cols-2">
+      <div className="grid gap-px border-b border-rule bg-rule md:grid-cols-3">
         {ARMORY.map((relic) => <ArmoryRelic key={relic.id} relic={relic} onOpen={onOpen} />)}
       </div>
     </section>

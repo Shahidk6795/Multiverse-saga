@@ -138,28 +138,28 @@ const ENTRIES = [
   ]),
   hero('homelander', 'Homelander', 'John', 'boys', 'HOME', 'LANDER', 'Leader of The Seven', 'Vought International', null, [
     look('seven', 'Antony Starr', 'The Boys (2019–2026)', 'Star-Spangled Cape Suit', '#d62839',
-      ["I'm your hero. I love this country and this country loves me. You do love me, don't you? Smile when you answer. I can hear your heart.", "I'm stronger, I'm smarter, I'm better. I am better!", 'You guys are the real heroes.', 'I can do whatever I want.'],
+      ["I'm the Homelander, and I can do whatever the fuck I want.", "I'm not just like the rest of you. I'm stronger. I'm smarter. I'm better. I am better!", "You guys are the real heroes.", "I'll laser every fucking one of you!", "You do love me, don't you? Smile when you answer. I can hear your heart."],
       "I give and I give, and all I ask is that you're grateful. You are grateful, aren't you? Go on. Show me the big smile."),
   ]),
   hero('billy-butcher', 'Billy Butcher', 'William Butcher', 'boys', 'BILLY', 'BUTCHER', 'Ringleader', 'The Boys', null, [
     look('coat', 'Karl Urban', 'The Boys (2019–2026)', 'Black Trench & Hawaiian Shirt', '#c65d2e',
-      ['Scorched earth.', "Well, well, well, if it ain't the invisible cunt.", "We'll cross that bridge when we burn it."],
+      ["Fucking diabolical.", "Oi, Hughie. Homelander done killed me wife and took me bloody son.", "Scorched earth.", "With great power comes the absolute certainty that you'll turn into a right cunt.", "Well, well, well, if it ain't the invisible cunt."],
       "You want the warm and fuzzy version? Wrong bloke. Supes make the mess, Vought mops the PR, and I turn up with the crowbar."),
   ]),
   hero('soldier-boy', 'Soldier Boy', 'Ben', 'boys', 'SOLDIER', 'BOY', 'Original supe', 'Payback', null, [
     look('payback', 'Jensen Ackles', 'The Boys (2022–2026)', 'Payback Combat Suit', '#8a9a3b',
-      ["No one's the new me, pal.", "Man, I missed bennies. It's how we won D-Day.", "I'm not going back in that fucking box!"],
+      ["You're a fucking disappointment.", "I'm not going back in that fucking box!", "No one's the new me, pal.", "You made those words up. Gargle my ballsack."],
       "I was America's favourite son before your parents were born. Then I blink and it's all salads and hurt feelings. Somebody get me a real drink."),
   ]),
   hero('starlight', 'Starlight', 'Annie January', 'boys', 'STAR', 'LIGHT', 'Light bearer', 'The Boys, formerly The Seven', null, [
     look('annie', 'Erin Moriarty', 'The Boys (2019–2026)', 'White & Gold Hero Suit', '#f4c542',
-      ['How old was I?', 'Turn around and walk away.', "That's not saving you. That's just being there."],
+      ["I'm not Barbie. I'm not a symbol. I'm me.", "You're a monster, and everybody's gonna know it.", "That's not saving you. That's just being there.", "Turn around and walk away."],
       "I practised being the girl on the poster for most of my life. Turns out she doesn't get a say in anything. I'd rather be the one who does."),
   ]),
   hero('a-train', 'A-Train', 'Reggie Franklin', 'boys', 'A', 'TRAIN', 'Speedster', 'The Seven', null, [
     look('train', 'Jessie T. Usher', 'The Boys (2019–2026)', 'Blue Racing Suit', '#2e8fff',
-      ["I can't do this shit, man.", 'Oh, shit! I know this guy!', 'Hughie... you killed the only woman I ever loved.'],
-      "You know what they call the second fastest man alive? Nothing, man, they don't call him. So I keep running and worry about the rest later."),
+      ["Can't stop the A-Train, baby!", "You know what they call the second fastest man alive? Nothing, man.", "I can't do this shit, man.", "Hughie... you killed the only woman I ever loved."],
+      "I've got the sponsors, the jersey and a heart that keeps complaining. Slow down and somebody takes your spot. So I keep running and worry about the rest later."),
   ]),
   hero('omni-man', 'Omni-Man', 'Nolan Grayson', 'invincible', 'OMNI', 'MAN', 'Viltrumite', 'Viltrum Empire', null, [
     look('viltrum', 'J.K. Simmons (voice)', 'Invincible (2021–Present)', 'White & Red Cape Suit', '#e2483d',

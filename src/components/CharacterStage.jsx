@@ -266,7 +266,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
         </div>
       </header>
 
-      <section ref={stage} aria-label={hero.name} className="relative flex flex-col overflow-hidden bg-[#050507] md:h-[calc(100svh-3.5rem)] md:min-h-[38rem]">
+      <section ref={stage} aria-label={hero.name} className="relative flex flex-col overflow-hidden bg-[#050507] md:h-[calc(100svh-3.5rem)] md:min-h-152">
         <h1 aria-label={hero.name} className="pointer-events-none relative z-20 flex shrink-0 items-baseline justify-start gap-[0.25em] whitespace-nowrap px-4 py-2 font-display uppercase leading-none md:px-8" style={{ fontSize: titleSize }}>
           {[hero.leftWord, hero.rightWord].map((part, i) => (
             <span key={i} aria-hidden="true" className="block overflow-hidden pt-[0.08em]">
@@ -361,7 +361,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
                         <motion.span
                           layoutId={`variant-bar-${hero.slug}`}
                           aria-hidden="true"
-                          className="absolute inset-x-0 -bottom-px h-[3px]"
+                          className="absolute inset-x-0 -bottom-px h-0.75"
                           style={{ background: variant.accent }}
                           transition={SPRING}
                         />

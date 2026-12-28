@@ -125,7 +125,7 @@ function CoreRelic({ onOpen }) {
   return (
     <article ref={root} className="grid items-center gap-8 overflow-hidden border-b border-rule px-5 py-16 md:grid-cols-2 md:px-10">
       <Info code="Artifact 02 / Power" title="Plasma Core" lore="Built to keep one inventor alive, then rebuilt to power everything he wore." universe="marvel" hint="Click core to surge" wielder="iron-man" onOpen={onOpen} />
-      <div className="flex h-80 items-center justify-center md:h-[28rem]">
+      <div className="flex h-80 items-center justify-center md:h-112">
         <div data-scrub className="relative h-60 w-60 md:h-80 md:w-80">
           <div aria-hidden="true" className="absolute inset-0 rounded-full" style={{ background: 'radial-gradient(circle, #38bdf866, transparent 65%)' }} />
           {[0, 1, 2].map((i) => <span key={i} data-wave aria-hidden="true" className="pointer-events-none absolute inset-8 rounded-full border border-sky-300 opacity-0" />)}

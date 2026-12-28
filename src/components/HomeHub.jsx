@@ -34,7 +34,7 @@ function UniverseSwitcher({ activeId, onPick, barId, className }) {
           <button key={item.id} type="button" aria-label={item.name} aria-pressed={active} onClick={() => onPick(item.id)}
             className={`relative flex h-11 items-center justify-center px-1 md:px-4 ${active ? 'opacity-100' : 'opacity-55 hover:opacity-100'}`}>
             <UniverseLogo className="h-3.5 md:h-6" universe={item.id} />
-            {active && <motion.span layoutId={barId} aria-hidden="true" transition={SPRING} className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: item.accent }} />}
+            {active && <motion.span layoutId={barId} aria-hidden="true" transition={SPRING} className="absolute inset-x-0 bottom-0 h-0.75" style={{ background: item.accent }} />}
           </button>
         );
       })}
@@ -70,7 +70,7 @@ function TiltCard({ hero, liveImage, onOpen, reduced }) {
         <Portrait hero={hero} liveImage={liveImage} variant={hero.variants[0]} />
       </motion.span>
       <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: sheen }} variants={{ rest: { opacity: 0 }, pop: { opacity: 1 } }} />
-      <span className="absolute inset-x-0 bottom-0 block bg-gradient-to-t from-black via-black/70 to-transparent px-3 pb-4 pt-16 text-center">
+      <span className="absolute inset-x-0 bottom-0 block bg-linear-to-t from-black via-black/70 to-transparent px-3 pb-4 pt-16 text-center">
         <span className="block -skew-x-6 font-display text-2xl uppercase leading-none [text-shadow:3px_3px_0_#000] lg:text-3xl">{hero.name}</span>
         <span className="mx-auto mt-2 block h-1 w-10" style={{ background: hero.accent }} />
       </span>
@@ -176,7 +176,7 @@ export default function HomeHub({ images = {}, onSelect }) {
           <div className="grid grid-cols-2 gap-1 md:flex md:h-[64svh] md:min-h-96">
             {slices.map((hero, i) => (
               <motion.div key={hero.slug}
-                className={`h-[40svh] min-w-0 md:h-auto md:flex-1 md:transition-[flex-grow] md:duration-300 md:hover:flex-[2] md:focus-within:flex-[2] ${slices.length % 2 && i === slices.length - 1 ? 'col-span-2' : ''}`}
+                className={`h-[40svh] min-w-0 md:h-auto md:flex-1 md:transition-[flex-grow] md:duration-300 md:hover:flex-2 md:focus-within:flex-2 ${slices.length % 2 && i === slices.length - 1 ? 'col-span-2' : ''}`}
                 style={{ perspective: 1200 }}
                 initial={{ x: 90, scale: 0.92, clipPath: CLOSED }}
                 animate={rosterSeen ? { x: 0, scale: 1, ...shutter(i * 0.07) } : undefined}>

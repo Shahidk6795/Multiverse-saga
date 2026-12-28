@@ -21,6 +21,10 @@ const SLICES = {
   boys: ['homelander', 'billy-butcher', 'soldier-boy', 'starlight', 'a-train'],
   invincible: ['omni-man', 'invincible', 'atom-eve', 'rex-splode'],
 };
+const CAST_FILTERS = [{ id: 'all', name: 'All', accent: '#f4f4f5' }, ...UNIVERSES];
+// Ignores case and punctuation, so "spiderman" finds "Spider-Man".
+const normalize = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const actorName = (look) => look.actor.replace(' (voice)', '');
 const SERIF = { fontFamily: '"Iowan Old Style", "Palatino Linotype", Georgia, serif' };
 const CLOSED = 'polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)';
 const TRIBUTE = { hidden: { opacity: 0, y: 70 }, show: { opacity: 1, y: 0, transition: SPRING } };
@@ -33,7 +37,7 @@ function UniverseSwitcher({ activeId, onPick, barId, className }) {
         return (
           <button key={item.id} type="button" aria-label={item.name} aria-pressed={active} onClick={() => onPick(item.id)}
             className={`relative flex h-11 items-center justify-center px-1 md:px-4 ${active ? 'opacity-100' : 'opacity-55 hover:opacity-100'}`}>
-            <UniverseLogo className="h-3.5 md:h-6" universe={item.id} />
+            <UniverseLogo className="h-3.5 md:h-6" universe={item.id}/>
             {active && <motion.span layoutId={barId} aria-hidden="true" transition={SPRING} className="absolute inset-x-0 bottom-0 h-0.75" style={{ background: item.accent }} />}
           </button>
         );
@@ -67,7 +71,7 @@ function TiltCard({ hero, liveImage, onOpen, reduced }) {
       className="relative block h-full w-full overflow-hidden text-left"
       style={{ rotateX, rotateY, background: `linear-gradient(165deg, ${hero.accent}, color-mix(in srgb, ${hero.accent} 45%, black))` }}>
       <motion.span className="absolute inset-x-0 bottom-0 top-6 block origin-bottom" variants={{ rest: { scale: 1, y: 0 }, pop: { scale: 1.12, y: -8 } }} transition={SPRING}>
-        <Portrait hero={hero} liveImage={liveImage} variant={hero.variants[0]} />
+        <Portrait hero={hero} liveImage={liveImage} variant={hero.variants[0]}/>
       </motion.span>
       <motion.span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: sheen }} variants={{ rest: { opacity: 0 }, pop: { opacity: 1 } }} />
       <span className="absolute inset-x-0 bottom-0 block bg-linear-to-t from-black via-black/70 to-transparent px-3 pb-4 pt-16 text-center">
@@ -75,6 +79,91 @@ function TiltCard({ hero, liveImage, onOpen, reduced }) {
         <span className="mx-auto mt-2 block h-1 w-10" style={{ background: hero.accent }} />
       </span>
     </motion.button>
+  );
+}
+
+function LeadSelector({ slices, activeIndex, accent, onPick }) {
+  const step = (delta) => onPick((activeIndex + delta + slices.length) % slices.length);
+  const cell = 'relative flex h-11 w-9 items-center justify-center hover:text-paper md:w-11';
+  return (
+    <div role="group" aria-label="Lead legend" className="absolute bottom-24 left-1/2 z-10 flex -translate-x-1/2 items-center whitespace-nowrap border border-rule bg-black">
+      <button type="button" aria-label="Previous legend" onClick={() => step(-1)} className={`label text-mute ${cell}`}>←</button>
+      {slices.map((hero, i) => {
+        const active = i === activeIndex;
+        return (
+          <button key={hero.slug} type="button" aria-label={hero.name} aria-pressed={active} onClick={() => onPick(i)}
+            className={`label ${cell} ${active ? 'text-paper' : 'text-mute'}`}>
+            {String(i + 1).padStart(2, '0')}
+            {active && <motion.span layoutId="lead-bar" aria-hidden="true" transition={SPRING} className="absolute inset-x-0 bottom-0 h-0.75" style={{ background: accent }} />}
+          </button>
+        );
+      })}
+      <button type="button" aria-label="Next legend" onClick={() => step(1)} className={`label text-mute ${cell}`}>→</button>
+      <span aria-live="polite" className="label hidden w-44 border-l border-rule px-3 text-center sm:block">{slices[activeIndex].name}</span>
+    </div>
+  );
+}
+
+function CastFooter({ onOpen }) {
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+  const needle = normalize(query);
+  const cast = ROSTER.filter((hero) => filter === 'all' || hero.universe === filter)
+    .map((hero) => {
+      const actorHit = needle && hero.variants.find((look) => normalize(actorName(look)).includes(needle));
+      const nameHit = [hero.name, hero.alias].some((text) => normalize(text).includes(needle));
+      // Credit the actor who matched the search, otherwise the default one.
+      return actorHit || nameHit ? { hero, look: actorHit || hero.variants[0] } : null;
+    })
+    .filter(Boolean);
+
+  const pick = (id) => {
+    if (id === filter) return;
+    sfx.click();
+    setFilter(id);
+  };
+
+  return (
+    <footer aria-label="Billing block" className="px-5 pb-20 text-center">
+      <p className="label text-mute">The full cast</p>
+
+      <div className="mx-auto mt-6 flex max-w-5xl flex-col items-center gap-4">
+        <div role="group" aria-label="Filter cast by universe" className="flex flex-wrap justify-center border-b border-rule">
+          {CAST_FILTERS.map((item) => {
+            const active = item.id === filter;
+            return (
+              <button key={item.id} type="button" aria-pressed={active} onClick={() => pick(item.id)}
+                className={`label relative min-h-11 px-3 md:px-5 ${active ? 'text-paper' : 'text-mute hover:text-paper'}`}>
+                {item.name}
+                {active && <motion.span layoutId="cast-filter-bar" aria-hidden="true" transition={SPRING} className="absolute inset-x-0 -bottom-px h-0.75" style={{ background: item.accent }} />}
+              </button>
+            );
+          })}
+        </div>
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+          aria-label="Search cast by hero, alias or actor" placeholder="Search hero, alias or actor"
+          className="min-h-11 w-full max-w-sm appearance-none rounded-none border border-rule bg-panel px-3 font-mono text-xs text-paper placeholder:text-mute focus:border-paper focus:outline-none" />
+      </div>
+
+      <div className="min-h-64">
+        {cast.length ? (
+          <ul className="mx-auto mt-8 flex max-w-5xl flex-wrap items-baseline justify-center gap-x-5 gap-y-2">
+            {cast.map(({ hero, look }) => (
+              <li key={hero.slug}>
+                <button type="button" onClick={() => onOpen(hero.slug)} className="font-display uppercase underline-offset-4 hover:underline">
+                  <span className="text-xs text-mute">{actorName(look)} as </span>
+                  <span className="text-2xl">{hero.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p role="status" className="label mt-16 text-mute">No matching archive files.</p>
+        )}
+      </div>
+
+      <p className="label mt-12 text-mute">Unofficial fan project</p>
+    </footer>
   );
 }
 
@@ -86,10 +175,11 @@ export default function HomeHub({ images = {}, onSelect }) {
   const roster = useRef(null);
   const rosterSeen = useInView(roster, { once: true, amount: 0.25 });
   const [universeId, setUniverseId] = useState('marvel');
+  const [leadIndex, setLeadIndex] = useState(0);
   const [leaving, setLeaving] = useState(null);
   const universe = UNIVERSES.find((item) => item.id === universeId);
   const slices = SLICES[universeId].map(getHero);
-  const lead = slices[0];
+  const lead = slices[leadIndex] ?? slices[0];
 
   const { scrollYProgress } = useScroll({ target: act, offset: ['start start', 'end end'] });
   const zoom = useTransform(scrollYProgress, [0, 1], [1, 3.2]);
@@ -107,6 +197,13 @@ export default function HomeHub({ images = {}, onSelect }) {
     if (id === universeId) return;
     sfx.click();
     setUniverseId(id);
+    setLeadIndex(0);
+  };
+
+  const pickLead = (index) => {
+    if (index === leadIndex) return;
+    sfx.click();
+    setLeadIndex(index);
   };
 
   return (
@@ -120,8 +217,7 @@ export default function HomeHub({ images = {}, onSelect }) {
       <section ref={act} aria-label="Opening" className="relative h-[200svh]">
         <h1 className="sr-only">{universe.name} universe</h1>
         <div className="sticky top-0 h-svh overflow-hidden" style={{ background: `linear-gradient(to bottom, #050507, ${universe.accent}66 75%, #050507)` }}>
-          <UniverseSwitcher activeId={universeId} onPick={pickUniverse} barId="bar-opening"
-            className="absolute inset-x-0 top-14 z-30 grid grid-cols-4 gap-1 bg-black px-4 py-1 md:flex md:justify-center md:gap-6" />
+          <UniverseSwitcher activeId={universeId} barId="bar-opening" className="absolute inset-x-0 top-14 z-30 grid grid-cols-4 gap-1 bg-black px-4 py-1 md:flex md:justify-center md:gap-6" onPick={pickUniverse}/>
 
           <motion.div className="absolute inset-0 origin-[50%_62%]" style={{ scale: zoom }}>
             <div className="absolute inset-0" style={{ perspective: 1200 }}>
@@ -131,7 +227,7 @@ export default function HomeHub({ images = {}, onSelect }) {
 
                 <motion.div className="absolute inset-x-0 top-[20%]" style={tilt.back}>
                   <motion.div style={{ y: wordY, opacity: wordOpacity }}>
-                    <KineticMarquee key={universeId} text={universe.name} />
+                    <KineticMarquee key={lead.slug} text={lead.name}/>
                   </motion.div>
                 </motion.div>
 
@@ -141,21 +237,22 @@ export default function HomeHub({ images = {}, onSelect }) {
                 </motion.svg>
 
                 <motion.div className="pointer-events-none absolute inset-x-0 bottom-0 top-[18%] md:left-[30%] md:right-[30%]" style={tilt.hero}>
-                  <motion.div key={universeId} className="absolute inset-0" initial={{ x: 90, scale: 0.92, clipPath: CLOSED }} animate={{ x: 0, scale: 1, ...shutter() }}>
-                    <Portrait key={lead.slug} hero={lead} liveImage={images?.[lead.slug]} variant={lead.variants[0]} />
+                  <motion.div key={lead.slug} className="absolute inset-0" initial={{ x: 90, scale: 0.92, clipPath: CLOSED }} animate={{ x: 0, scale: 1, ...shutter() }}>
+                    <Portrait hero={lead} liveImage={images?.[lead.slug]} variant={lead.variants[0]}/>
                   </motion.div>
                 </motion.div>
 
                 <motion.div className="pointer-events-none absolute inset-x-0 bottom-40 flex justify-center" style={{ z: 80 }}>
                   <motion.span key={universeId} className="bg-black px-5 py-3 md:px-8 md:py-4" initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}>
-                    <UniverseLogo className="h-auto w-[52vw] md:w-[20vw]" universe={universeId} />
+                    <UniverseLogo className="h-auto w-[52vw] md:w-[20vw]" universe={universeId}/>
                   </motion.span>
                 </motion.div>
               </motion.div>
             </div>
           </motion.div>
 
-          <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden"><Blade key={universeId} color={universe.accent} /></div>
+          <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden"><Blade color={universe.accent} key={lead.slug}/></div>
+          <LeadSelector slices={slices} activeIndex={leadIndex} accent={universe.accent} onPick={pickLead}/>
           <button type="button" onClick={enter} className="label absolute bottom-8 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap bg-paper px-8 py-4 text-black">
             Enter universe →
           </button>
@@ -164,13 +261,13 @@ export default function HomeHub({ images = {}, onSelect }) {
       </section>
 
       <div onClickCapture={(event) => event.target.closest('[data-burst], [data-stone]') && sfx.thump()}>
-        <RelicVault onOpen={setLeaving} />
+        <RelicVault onOpen={setLeaving}/>
       </div>
 
       <section aria-label="Character slices" className="relative overflow-hidden bg-black py-12">
         <div className="relative z-10 mb-6 flex flex-col gap-3 px-4 md:flex-row md:items-end md:justify-between md:px-8">
           <h2 className="font-display text-5xl uppercase md:text-7xl">Choose a legend</h2>
-          <UniverseSwitcher activeId={universeId} onPick={pickUniverse} barId="bar-roster" className="grid grid-cols-4 gap-1 md:flex" />
+          <UniverseSwitcher activeId={universeId} barId="bar-roster" className="grid grid-cols-4 gap-1 md:flex" onPick={pickUniverse}/>
         </div>
         <div ref={roster} className="relative">
           <div className="grid grid-cols-2 gap-1 md:flex md:h-[64svh] md:min-h-96">
@@ -180,11 +277,11 @@ export default function HomeHub({ images = {}, onSelect }) {
                 style={{ perspective: 1200 }}
                 initial={{ x: 90, scale: 0.92, clipPath: CLOSED }}
                 animate={rosterSeen ? { x: 0, scale: 1, ...shutter(i * 0.07) } : undefined}>
-                <TiltCard hero={hero} liveImage={images?.[hero.slug]} onOpen={setLeaving} reduced={reduced} />
+                <TiltCard hero={hero} liveImage={images?.[hero.slug]} onOpen={setLeaving} reduced={reduced}/>
               </motion.div>
             ))}
           </div>
-          {rosterSeen && <div className="pointer-events-none absolute inset-0 overflow-hidden"><Blade key={universeId} color={universe.accent} /></div>}
+          {rosterSeen && <div className="pointer-events-none absolute inset-0 overflow-hidden"><Blade color={universe.accent} key={universeId}/></div>}
         </div>
       </section>
 
@@ -202,20 +299,7 @@ export default function HomeHub({ images = {}, onSelect }) {
         ))}
       </section>
 
-      <footer aria-label="Billing block" className="px-5 pb-20 text-center">
-        <p className="label text-mute">The full cast</p>
-        <ul className="mx-auto mt-8 flex max-w-5xl flex-wrap items-baseline justify-center gap-x-5 gap-y-2">
-          {ROSTER.map((hero) => (
-            <li key={hero.slug}>
-              <button type="button" onClick={() => setLeaving(hero.slug)} className="font-display uppercase underline-offset-4 hover:underline">
-                <span className="text-xs text-mute">{hero.variants[0].actor.replace(' (voice)', '')} as </span>
-                <span className="text-2xl">{hero.name}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <p className="label mt-12 text-mute">Unofficial fan project</p>
-      </footer>
+      <CastFooter onOpen={setLeaving}/>
     </motion.div>
   );
 }

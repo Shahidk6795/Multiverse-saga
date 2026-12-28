@@ -12,10 +12,14 @@ const EASE = [0.16, 1, 0.3, 1];
 export const SPRING = { type: 'spring', stiffness: 360, damping: 26 };
 const EDGE_MASK = 'radial-gradient(ellipse 52% 60% at 50% 42%, black 55%, transparent 100%)';
 
-// Diagonal shutter: closed -> slanted leading edge -> open.
 const SHUT = 'polygon(0% 0%, 0% 0%, 0% 100%, 0% 100%)';
 const SLANT = 'polygon(0% 0%, 100% 0%, 55% 100%, 0% 100%)';
 const OPEN = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
+const MONO = { fontFamily: '"JetBrains Mono", ui-monospace, monospace' };
+const titleLength = (entry) => entry.leftWord.length + entry.rightWord.length;
+const titleSizeFor = (chars) => `clamp(2.2rem, min(${165 / chars}vw, 14svh), 9rem)`;
+// The shortest name renders largest, so it sets one title height for the whole roster.
+const TITLE_SLOT = titleSizeFor(Math.min(...ROSTER.map(titleLength)));
 export const shutter = (delay = 0) => ({
   clipPath: [SHUT, SLANT, OPEN],
   transition: {
@@ -25,7 +29,6 @@ export const shutter = (delay = 0) => ({
   transitionEnd: { clipPath: 'none' },
 });
 
-/** Accent blade that slams across a stage. Remount it with a new key to replay. */
 export function Blade({ color }) {
   return (
     <motion.div
@@ -39,7 +42,6 @@ export function Blade({ color }) {
   );
 }
 
-/** Cursor-driven 3D tilt plus opposing parallax for background, light and hero. */
 export function useTiltStage(reduced) {
   const px = useMotionValue(0);
   const py = useMotionValue(0);
@@ -72,7 +74,6 @@ export function useTiltStage(reduced) {
   };
 }
 
-/** Endless giant lettering that drifts, then surges with scroll velocity. */
 export function KineticMarquee({ text, direction = -1, speed = 2.5, className = '' }) {
   const reduced = useReducedMotion();
   const offset = useMotionValue(direction < 0 ? 0 : -50);
@@ -86,7 +87,6 @@ export function KineticMarquee({ text, direction = -1, speed = 2.5, className = 
     offset.set(wrap(-50, 0, offset.get() + direction * speed * boost * (Math.min(delta, 64) / 1000)));
   });
 
-  // Short words ("A", "DC") need more copies so each half still spans the screen.
   const copies = Array.from({ length: Math.max(4, 2 * Math.ceil(8 / text.length)) }, (_, i) => i);
 
   return (
@@ -131,7 +131,7 @@ export function Portrait({ hero, variant, liveImage }) {
 
   return (
     <div className="relative h-full w-full">
-      {(!src || loaded !== src) && <div className="absolute inset-0"><Monogram accent={variant.accent} hero={hero} /></div>}
+      {(!src || loaded !== src) && <div className="absolute inset-0"><Monogram accent={variant.accent} hero={hero}/></div>}
       {src && (
         <div className="absolute inset-0" style={isStill ? { maskImage: EDGE_MASK } : undefined}>
           <img
@@ -188,18 +188,37 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
   const position = ROSTER.findIndex((item) => item.slug === hero.slug);
   const previous = ROSTER[(position - 1 + ROSTER.length) % ROSTER.length];
   const next = ROSTER[(position + 1) % ROSTER.length];
-  const totalChars = hero.leftWord.length + hero.rightWord.length;
-  const titleSize = `clamp(2.2rem, min(${165 / totalChars}vw, 14svh), 9rem)`;
+  const titleSize = titleSizeFor(titleLength(hero));
+  const suitKeys = Math.min(hero.variants.length, 9);
   const manyActors = new Set(hero.variants.map((entry) => entry.actor)).size > 1;
   const lookKey = `${hero.slug}-${variant.id}`;
-  // Lifts darker accents so 11px labels stay readable on obsidian.
   const readable = `color-mix(in srgb, ${variant.accent} 65%, white)`;
 
   const progress = useMotionValue(0);
   const { scrollY } = useScroll();
   const sinkY = useTransform(scrollY, [0, 700], [0, reduced ? 0 : 64]);
 
+  // Set on a suit change, so the panel slash does not double up with the character slash.
+  const [suitSlash, setSuitSlash] = useState(null);
+  const pickVariant = (id) => {
+    sfx.click();
+    setSuitSlash(`${hero.slug}-${id}`);
+    onVariant(id);
+  };
+
   useEffect(() => setQuoteIndex(0), [hero.slug, variant.id]);
+
+  useEffect(() => {
+    const urls = new Set();
+    [previous, next].forEach((entry) => {
+      // The stage can open on either the default suit or the live one.
+      [entry.variants[0].id, entry.liveVariant].forEach((id) => {
+        const [primary] = getHeroCutoutSources(entry.slug, id, entry.variants.length > 1);
+        if (primary) urls.add(primary);
+      });
+    });
+    urls.forEach((url) => { new Image().src = url; });
+  }, [previous, next]);
 
   useEffect(() => {
     const onKey = (event) => {
@@ -207,6 +226,14 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
       if (event.key === 'ArrowLeft') onSelect(previous.slug);
       if (event.key === 'ArrowRight') onSelect(next.slug);
       if (event.key === 'Escape') onHome();
+      if (/^[1-9]$/.test(event.key) && !event.target.closest?.('button, a, input, textarea, select')) {
+        const look = hero.variants[Number(event.key) - 1];
+        if (look && look.id !== variant.id && !event.repeat) {
+          sfx.click();
+          setSuitSlash(`${hero.slug}-${look.id}`);
+          onVariant(look.id);
+        }
+      }
       if (event.code === 'Space' && !event.target.closest('button, a, input, textarea, select')) {
         event.preventDefault();
         if (event.repeat) return;
@@ -216,7 +243,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [previous.slug, next.slug, onSelect, onHome, variant]);
+  }, [previous.slug, next.slug, onSelect, onHome, onVariant, hero, variant]);
 
   useEffect(() => {
     const track = () => {
@@ -255,7 +282,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
       <header className="sticky top-0 z-40 grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-rule bg-ink px-4 md:px-10">
         <button type="button" onClick={onHome} className="label justify-self-start py-2">← <span className="hidden md:inline">Back to vault</span><span className="md:hidden">Vault</span></button>
         <div className="flex items-center justify-center">
-          <UniverseLogo className="h-5 md:h-6" universe={hero.universe} />
+          <UniverseLogo className="h-5 md:h-6" universe={hero.universe}/>
         </div>
         <div className="flex items-center gap-3 justify-self-end md:gap-6">
           <button type="button" data-sfx-toggle aria-pressed={sound} onClick={toggleSfx} className="label whitespace-nowrap py-2 text-mute">SFX: {sound ? 'on' : 'off'}</button>
@@ -267,11 +294,15 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
       </header>
 
       <section ref={stage} aria-label={hero.name} className="relative flex flex-col overflow-hidden bg-[#050507] md:h-[calc(100svh-3.5rem)] md:min-h-152">
-        <h1 aria-label={hero.name} className="pointer-events-none relative z-20 flex shrink-0 items-baseline justify-start gap-[0.25em] whitespace-nowrap px-4 py-2 font-display uppercase leading-none md:px-8" style={{ fontSize: titleSize }}>
+        <h1
+          aria-label={hero.name}
+          className="pointer-events-none relative z-20 flex shrink-0 items-center justify-start gap-[0.25em] whitespace-nowrap px-4 font-display uppercase leading-none md:px-8"
+          style={{ fontSize: titleSize, height: `calc(${TITLE_SLOT} * 1.08 + 1rem)` }}
+        >
           {[hero.leftWord, hero.rightWord].map((part, i) => (
             <span key={i} aria-hidden="true" className="block overflow-hidden pt-[0.08em]">
               <motion.span
-                key={`${hero.slug}-${part}`}
+                key={hero.slug}
                 className="block"
                 initial={{ y: '115%', skewY: 8 }}
                 animate={{ y: '0%', skewY: 0 }}
@@ -285,7 +316,6 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
         </h1>
 
         <div className="relative flex flex-col md:block md:min-h-0 md:flex-1">
-          {/* 3D stage: video, light, lettering and cutout */}
           <div className="relative h-[52svh] md:absolute md:inset-0 md:h-auto" style={{ perspective: 1200 }}>
             <motion.div className="absolute inset-0" style={tilt.stage}>
               <motion.div
@@ -295,9 +325,9 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
                 animate={{ backgroundColor: variant.accent }}
                 transition={{ duration: 0.3 }}
               >
-                <Reel enabled={bgReelEnabled} hero={hero} key={hero.slug} />
+                <Reel enabled={bgReelEnabled} hero={hero} key={hero.slug}/>
                 <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-ink)_0%,transparent_28%),linear-gradient(to_right,var(--color-ink)_0%,transparent_34%),radial-gradient(ellipse_at_center,transparent_55%,rgba(11,11,14,0.65)_100%)]" />
-                <Blade key={lookKey} color={variant.accent} />
+                {suitSlash === lookKey && <Blade color={variant.accent} key={lookKey}/>}
               </motion.div>
 
               <motion.div
@@ -307,8 +337,10 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
               />
 
               <motion.div className="absolute inset-x-0 top-[6%]" style={tilt.back}>
-                <KineticMarquee text={hero.leftWord} direction={-1} />
-                <KineticMarquee text={hero.rightWord} direction={1} />
+                <motion.div key={hero.slug} initial={{ x: 120, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={SPRING}>
+                  <KineticMarquee direction={-1} text={hero.leftWord}/>
+                  <KineticMarquee direction={1} text={hero.rightWord}/>
+                </motion.div>
               </motion.div>
 
               <motion.div className="pointer-events-none absolute inset-x-0 bottom-0 h-full md:left-[28%] md:right-auto md:w-[40%]" style={tilt.hero}>
@@ -321,7 +353,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
                       animate={{ x: 0, scale: 1, ...shutter() }}
                       exit={{ opacity: 0, x: -60, transition: { duration: 0.14 } }}
                     >
-                      <Portrait hero={hero} liveImage={liveImage} variant={variant} />
+                      <Portrait hero={hero} liveImage={liveImage} variant={variant}/>
                     </motion.div>
                   </AnimatePresence>
                 </motion.div>
@@ -353,7 +385,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
                       type="button"
                       aria-pressed={active}
                       aria-label={`${item.actor}, ${item.suit}`}
-                      onClick={() => { sfx.click(); onVariant(item.id); }}
+                      onClick={() => pickVariant(item.id)}
                       className={`label relative min-h-11 px-3 py-2.5 transition-colors ${active ? 'text-paper' : 'text-mute hover:text-paper'}`}
                     >
                       {manyActors ? item.actor.split(' ')[0] : item.suit.split(' — ')[0]}
@@ -398,6 +430,26 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
             </div>
           </div>
         </div>
+
+        {!reduced && (
+          <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+            <Blade color={variant.accent} key={hero.slug}/>
+          </div>
+        )}
+
+        <div aria-hidden="true" className="pointer-events-none absolute bottom-3 right-4 z-30 hidden items-center gap-2 border border-rule bg-black/70 px-3 py-1.5 text-[10px] uppercase tracking-widest text-mute md:flex" style={MONO}>
+          {[
+            ['←/→', 'Hero'],
+            suitKeys > 1 && [`1–${suitKeys}`, 'Suit'],
+            ['Space', 'Line'],
+            ['Esc', 'Vault'],
+          ].filter(Boolean).map(([keys, action], i) => (
+            <span key={action} className="flex items-center gap-2 whitespace-nowrap">
+              {i > 0 && <span>•</span>}
+              <span><span className="text-paper">[{keys}]</span> {action}</span>
+            </span>
+          ))}
+        </div>
       </section>
 
       <section id="dossier" className="grid scroll-mt-14 border-t border-rule md:grid-cols-2">
@@ -430,7 +482,7 @@ export default function CharacterStage({ hero, variantId, liveImage, onHome, onS
 
       <nav aria-label="Character switcher" className="grid grid-cols-2 border-t border-rule">
         {[['← Previous character', previous, 'border-r text-left'], ['Next character →', next, 'text-right']].map(([text, target, style]) => (
-          <button key={text} type="button" onClick={() => onSelect(target.slug)} className={`border-rule px-5 py-10 hover:bg-panel md:px-10 ${style}`}>
+          <button key={text} type="button" onClick={() => { window.scrollTo(0, 0); onSelect(target.slug); }} className={`border-rule px-5 py-10 hover:bg-panel md:px-10 ${style}`}>
             <span className="label block text-mute">{text}</span>
             <span className="mt-2 block font-display text-3xl uppercase md:text-5xl">{target.name}</span>
           </button>

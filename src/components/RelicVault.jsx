@@ -9,12 +9,12 @@ import { getRelicSources, markFailedUrl } from '../lib/media';
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const STONES = [
-  { name: 'Space', color: '#3b82f6', power: 'Folds any distance into a single step.', vessel: 'The Tesseract', cost: 'It opened a door over New York, and an army came through.' },
-  { name: 'Mind', color: '#facc15', power: 'Reads and rewrites thought.', vessel: "Loki's Scepter", cost: 'Its spark helped wake Ultron, and Sokovia paid the price.' },
-  { name: 'Reality', color: '#ef4444', power: 'Makes the impossible briefly true.', vessel: 'The Aether', cost: 'It feeds on its host while it waits to drown the universe in dark.' },
-  { name: 'Power', color: '#a855f7', power: 'Raw force without a ceiling.', vessel: 'The Orb', cost: 'A lone mortal hand that grips it is torn apart.' },
-  { name: 'Time', color: '#22c55e', power: 'Winds the moment back or forward.', vessel: 'Eye of Agamotto', cost: 'Tamper carelessly and time itself fractures.' },
-  { name: 'Soul', color: '#f97316', power: 'Asks a price before it answers.', vessel: 'Vormir', cost: 'A soul for a soul: someone you love does not come back.' },
+  { id: 'stone-space', name: 'Space', color: '#3b82f6', core: '#dbeafe', power: 'Folds any distance into a single step.', vessel: 'The Tesseract', cost: 'It opened a door over New York, and an army came through.' },
+  { id: 'stone-mind', name: 'Mind', color: '#facc15', core: '#fef9c3', power: 'Reads and rewrites thought.', vessel: "Loki's Scepter", cost: 'Its spark helped wake Ultron, and Sokovia paid the price.' },
+  { id: 'stone-reality', name: 'Reality', color: '#ef4444', core: '#fee2e2', power: 'Makes the impossible briefly true.', vessel: 'The Aether', cost: 'It feeds on its host while it waits to drown the universe in dark.' },
+  { id: 'stone-power', name: 'Power', color: '#a855f7', core: '#f3e8ff', power: 'Raw force without a ceiling.', vessel: 'The Orb', cost: 'A lone mortal hand that grips it is torn apart.' },
+  { id: 'stone-time', name: 'Time', color: '#22c55e', core: '#dcfce7', power: 'Winds the moment back or forward.', vessel: 'Eye of Agamotto', cost: 'Tamper carelessly and time itself fractures.' },
+  { id: 'stone-soul', name: 'Soul', color: '#f97316', core: '#ffedd5', power: 'Asks a price before it answers.', vessel: 'Vormir', cost: 'A soul for a soul: someone you love does not come back.' },
 ];
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -180,14 +180,31 @@ function StonesRelic({ onOpen }) {
           <div aria-hidden="true" className="absolute inset-[16%] rotate-45 border border-gold/50 bg-panel" />
           {STONES.map((stone, i) => {
             const angle = (i / STONES.length) * Math.PI * 2 - Math.PI / 2;
+            const isLit = active?.id === stone.id;
             return (
-              <div key={stone.name} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${50 + Math.cos(angle) * 39}%`, top: `${50 + Math.sin(angle) * 39}%` }}>
-                <button type="button" data-stone onClick={() => ignite(stone)} aria-label={`Ignite the ${stone.name} Stone`} aria-pressed={active?.name === stone.name}
-                  className="block h-14 w-14 md:h-16 md:w-16">
-                  <svg viewBox="0 0 40 40" className="h-full w-full" style={{ filter: active?.name === stone.name ? `drop-shadow(0 0 14px ${stone.color})` : undefined }}>
-                    <path d="M20 2 36 14 30 34H10L4 14z" fill={stone.color} />
-                    <path d="M20 2 26 17 14 17zM26 17l4 17-10-9zM14 17 10 34l10-9z" fill="#fff" fillOpacity="0.3" />
-                  </svg>
+              <div key={stone.id} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${50 + Math.cos(angle) * 39}%`, top: `${50 + Math.sin(angle) * 39}%` }}>
+                <button
+                  type="button"
+                  data-stone
+                  onClick={() => ignite(stone)}
+                  aria-label={`Ignite the ${stone.name} Stone`}
+                  aria-pressed={isLit}
+                  className="block h-16 w-16 transition-transform duration-300 hover:scale-110 md:h-20 md:w-20"
+                  style={{ filter: isLit ? `drop-shadow(0 0 18px ${stone.color})` : 'drop-shadow(0 6px 12px rgba(0,0,0,0.85))' }}
+                >
+                  <Art id={stone.id} label={`${stone.name} Stone`}>
+                    <defs>
+                      <radialGradient id={`${stone.id}-glow`} cx="45%" cy="35%" r="65%">
+                        <stop offset="0%" stopColor={stone.core} />
+                        <stop offset="45%" stopColor={stone.color} />
+                        <stop offset="100%" stopColor="#09090b" />
+                      </radialGradient>
+                    </defs>
+                    <ellipse cx="100" cy="100" rx="56" ry="74" fill={`url(#${stone.id}-glow)`} stroke={stone.core} strokeWidth="3" strokeOpacity="0.6" />
+                    <polygon points="100,32 134,68 126,136 100,168 74,136 66,68" fill={stone.color} fillOpacity="0.45" />
+                    <polygon points="100,44 120,76 100,118 80,76" fill="#ffffff" fillOpacity="0.4" />
+                    <ellipse cx="82" cy="64" rx="10" ry="18" transform="rotate(-22 82 64)" fill="#ffffff" fillOpacity="0.65" />
+                  </Art>
                 </button>
               </div>
             );

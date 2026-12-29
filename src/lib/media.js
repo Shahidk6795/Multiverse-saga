@@ -3,6 +3,7 @@ const IK_BASE = (import.meta.env.VITE_IMAGEKIT_URL || DEFAULT_BASE).replace(/\/+
 
 const HERO_TRANSFORM = 'f-auto,w-720,q-75';
 const RELIC_TRANSFORM = 'f-auto,w-520,q-75';
+const LOGO_TRANSFORM = 'f-auto,w-420,q-80';
 
 // Lives until the page is reloaded.
 const failedUrls = new Set();
@@ -51,7 +52,9 @@ export function getRelicSources(id) {
 
 export function getUniverseLogoSources(universe) {
   return usable([
+    ...ikSources('logos', `${universe}.png`, LOGO_TRANSFORM),
     ...ikSources('logos', `${universe}.svg`),
+    `/logos/${universe}.png`,
     `/logos/${universe}.svg`,
   ]);
 }

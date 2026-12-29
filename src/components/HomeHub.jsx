@@ -37,7 +37,7 @@ function UniverseSwitcher({ activeId, onPick, barId, className }) {
         return (
           <button key={item.id} type="button" aria-label={item.name} aria-pressed={active} onClick={() => onPick(item.id)}
             className={`relative flex h-11 items-center justify-center px-1 md:px-4 ${active ? 'opacity-100' : 'opacity-55 hover:opacity-100'}`}>
-            <UniverseLogo className="h-3.5 md:h-6" universe={item.id} />
+            <UniverseLogo className="h-5 w-auto object-contain md:h-8" universe={item.id} />
             {active && <motion.span layoutId={barId} aria-hidden="true" transition={SPRING} className="absolute inset-x-0 bottom-0 h-0.75" style={{ background: item.accent }} />}
           </button>
         );
@@ -278,9 +278,9 @@ export default function HomeHub({ images = {}, onSelect }) {
                   </motion.div>
                 </motion.div>
 
-                <motion.div className="pointer-events-none absolute inset-x-0 bottom-40 flex justify-center" style={{ z: 80 }}>
-                  <motion.span key={universeId} className="bg-black px-5 py-3 md:px-8 md:py-4" initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}>
-                    <UniverseLogo className="h-auto w-[52vw] md:w-[20vw]" universe={universeId} />
+                <motion.div className="pointer-events-none absolute inset-x-0 bottom-38 flex justify-center" style={{ z: 80 }}>
+                  <motion.span key={universeId} className="px-4 py-2" initial={{ scale: 1.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={SPRING}>
+                    <UniverseLogo className="h-14 w-auto object-contain drop-shadow-[0_6px_24px_rgba(0,0,0,0.95)] md:h-20" universe={universeId} />
                   </motion.span>
                 </motion.div>
               </motion.div>

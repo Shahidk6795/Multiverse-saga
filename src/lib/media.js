@@ -1,13 +1,29 @@
-const IK_BASE = (import.meta.env.VITE_IMAGEKIT_URL || 'https://ik.imagekit.io/yar8hfzrk/public').replace(/\/+$/, '');
-const IK_ROOT = IK_BASE.replace(/\/public$/, '');
+const DEFAULT_BASE = 'https://ik.imagekit.io/yar8hfzrk/public';
+const IK_BASE = (import.meta.env.VITE_IMAGEKIT_URL || DEFAULT_BASE).replace(/\/+$/, '');
 
-const ikChain = (folder, filename, transform) => {
-  if (!IK_BASE) return [];
+const HERO_TRANSFORM = 'f-auto,w-720,q-75';
+const RELIC_TRANSFORM = 'f-auto,w-520,q-75';
+
+// Lives until the page is reloaded.
+const failedUrls = new Set();
+
+export function markFailedUrl(url) {
+  if (url) failedUrls.add(url);
+}
+
+export function isFailedUrl(url) {
+  return failedUrls.has(url);
+}
+
+const saveData = () => typeof navigator !== 'undefined' && Boolean(navigator.connection?.saveData);
+
+const usable = (urls) => urls.filter((url) => url && !isFailedUrl(url));
+
+// One remote candidate per file: no second "bucket root" guess.
+const ikSources = (folder, filename, transform) => {
+  if (!IK_BASE || saveData()) return [];
   const query = transform ? `?tr=${transform}` : '';
-  return [
-    `${IK_BASE}/${folder}/${filename}${query}`,
-    ...(IK_ROOT !== IK_BASE ? [`${IK_ROOT}/${filename}${query}`] : []),
-  ];
+  return [`${IK_BASE}/${folder}/${filename}${query}`];
 };
 
 export function getHeroCutoutSources(slug, variantId, multiVariant = true) {
@@ -15,29 +31,27 @@ export function getHeroCutoutSources(slug, variantId, multiVariant = true) {
     ? [`${slug}-${variantId}.png`, `${slug}.png`]
     : [`${slug}.png`, ...(variantId ? [`${slug}-${variantId}.png`] : [])];
 
-  const remote = names.flatMap((file) => ikChain('heroes', file, 'f-auto,w-900,q-85'));
+  const remote = names.flatMap((file) => ikSources('heroes', file, HERO_TRANSFORM));
   const local = names.map((file) => `/heroes/${file}`);
-  return [...remote, ...local];
+  return usable([...remote, ...local]);
 }
 
 export function getHeroVideoSources(slug, fallbackBgVideo) {
-  return [
-    ...(IK_BASE ? [`${IK_BASE}/videos/${slug}.mp4?tr=orig-true`] : []),
-    ...(IK_ROOT && IK_ROOT !== IK_BASE ? [`${IK_ROOT}/${slug}.mp4?tr=orig-true`] : []),
-    fallbackBgVideo,
-  ].filter(Boolean);
+  const remoteEnabled = import.meta.env.VITE_ENABLE_REMOTE_VIDEOS === 'true';
+  if (!remoteEnabled || !IK_BASE || saveData()) return [fallbackBgVideo].filter(Boolean);
+  return [`${IK_BASE}/videos/${slug}.mp4`, fallbackBgVideo].filter(Boolean);
 }
 
 export function getRelicSources(id) {
-  return [
-    ...ikChain('relics', `${id}.png`, 'f-auto,w-700,q-85'),
+  return usable([
+    ...ikSources('relics', `${id}.png`, RELIC_TRANSFORM),
     `/relics/${id}.png`,
-  ];
+  ]);
 }
 
 export function getUniverseLogoSources(universe) {
-  return [
-    ...ikChain('logos', `${universe}.svg`),
+  return usable([
+    ...ikSources('logos', `${universe}.svg`),
     `/logos/${universe}.svg`,
-  ];
+  ]);
 }
